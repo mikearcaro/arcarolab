@@ -5,6 +5,7 @@ const IMG = 'https://www.arcarolab.org/img/research-img/';
 const PEOPLE_IMG = 'https://www.arcarolab.org/img/people-img/';
 
 const PREPRINTS = [
+  { author: 'Nishio M, Liu X, Xu Y, Zimmemann M, Szwed M, Collignon O, Mackey A, Arcaro MJ', title: 'Primary and higher-order thalamic nuclei make distinct contributions to cortical reorganization in congenital sensory loss', venue: 'bioRxiv', href: 'https://www.biorxiv.org/content/10.64898/2026.08.05.743029v1' },
   { author: 'Liu X, Zhang Y, Yin Z, Zhen Z, Arcaro MJ', title: 'Brainana: an end-to-end preprocessing framework for macaque neuroimaging', venue: 'bioRxiv', href: 'https://www.biorxiv.org/content/10.64898/2026.06.03.729972v1' },
   { author: 'Meyer EE, Ong WS, Cottaris NP, Zhang L, Collina J, Brainard DH, Arcaro MJ', title: 'Transformation-tolerant object recognition in tree shrews despite lacking a fovea', venue: 'bioRxiv', href: 'https://www.biorxiv.org/content/10.64898/2026.04.10.717715v1' },
   { author: 'Kim H, Arcaro MJ, Imam N', title: 'Geometric constraints in the development of primate extrastriate visual cortex', venue: 'bioRxiv', href: 'https://www.biorxiv.org/content/10.64898/2026.02.04.703881v3' },
