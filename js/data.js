@@ -29,9 +29,9 @@ const CAROUSEL_PAPERS = [
 const PUBLICATIONS = [
   // in press
   { year: 'in press', journal: 'Brain and Behavioral Sciences', author: 'Ayzenberg V & Arcaro MJ',                                title: 'The neural correlates of core perceptual capacities in infants', href: 'https://philarchive.org/rec/AYZTNC' },
-  { year: 'in press', journal: 'Journal of Neuroscience',          author: 'Ajina S, Briggs F, Schneider KA, Arcaro MJ, Liu X, Bhatla N, Rosa M',                                                title: 'Hidden vision and beyond: Multiscale foundations of thalamic organization', href: '' },
 
   // 2026
+  { year: '2026', journal: 'Journal of Neuroscience',          author: 'Ajina S, Briggs F, Schneider KA, Arcaro MJ, Liu X, Bhatla N, Rosa M',                                                title: 'Hidden vision and beyond: Multiscale foundations of thalamic organization', href: '' },
   { year: '2026', journal: 'Developmental Science', author: 'Ellwood-Lowe ME, Nishio M, Dufford AJ, Arcaro MJ, Satterthwaite TD, Mackey AP',                                title: 'Cascading periods of language-related brain plasticity across early childhood', href: 'https://onlinelibrary.wiley.com/doi/10.1111/desc.70248' },
   { year: '2026', journal: 'PLOS Biology',          author: 'Oishi H, Berezovskii VK, Livingstone MS, Weiner KS, Arcaro MJ',                                                title: 'Metabolic organization of macaque visual cortex reflects visual field topography and perceptual specialization', href: 'https://journals.plos.org/plosbiology/article?id=10.1371/journal.pbio.3003847' },
   { year: '2026', journal: 'Neuron',                author: 'Ayzenberg V & Arcaro MJ',                                                                                      title: 'Functional organization of the human visual system at birth and across late gestation', href: 'https://www.sciencedirect.com/science/article/pii/S0896627326002679' },
@@ -266,6 +266,10 @@ const OPENSCIENCE_PROJECTS = [
 ];
 
 const PRESENTATIONS = [
+  { year: '2026', author: 'Liu X', yearDisplay: '2026', title: 'A common thalamo-cortical architecture across visual tasks', venue: 'Society for Neuroscience Conference Abstracts 51 Minisymposium' },
+  { year: '2026', author: 'Liu X, Liu X, Kastner S, Arcaro MJ', yearDisplay: '2026', title: 'Thalamocortical coupling supports attention under cue uncertainty', venue: 'Society for Neuroscience Conference Abstracts 51' },
+  { year: '2026', author: 'Sathichkumar RN, Weiener KS, Arcaro MJ', yearDisplay: '2026', title: 'Cortical folding anchors locations of retinotopic maps in the primate intraparietal sulcus', venue: 'Society for Neuroscience Conference Abstracts 51' },
+  { year: '2026', author: 'King D, Liu X, Arcaro MJ', yearDisplay: '2026', title: 'Functional Organization of Thalamocortical Connectivity in Healthy Aging', venue: 'Society for Neuroscience Conference Abstracts 51' },
   { year: '2026', author: 'Nishio M, Liu X, Collignon O, Xu Y, Szwed M, Zimmermann M, Mackey AP, Arcaro MJ', yearDisplay: '2026', title: 'Reorganization across cortical hierarchies and modality-specific thalamic plasticity  in congenital sensory loss', venue: 'Vision Sciences Society 2026' },
   { year: '2026', author: 'Oishi H, Takemura H, Hitchens TK, Livingstone MS, Weiner KS, Arcaro MJ', yearDisplay: '2026', title: 'Spatial organization of occipital white matter tracts in prenatal rhesus macaque brains', venue: 'Organization of Human Brain Mapping 2026' },
   { year: '2026', author: 'Oishi H, Takemura H, Hitchens TK, Livingstone MS, Weiner KS, Arcaro MJ', yearDisplay: '2026', title: 'Prenatal emergence of occipital white matter tracts in rhesus macaque brains', venue: 'Annual Meeting of Japan Human Brain Mapping Society 2026' },
