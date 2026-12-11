@@ -5,6 +5,7 @@ const IMG = 'https://www.arcarolab.org/img/research-img/';
 const PEOPLE_IMG = 'https://www.arcarolab.org/img/people-img/';
 
 const PREPRINTS = [
+  { author: 'Najafian S, Berezovskii VK, Arcaro MJ, Livingstone MS', title: 'SInterocular anti-correlation induces eye-specific domains throughout the macaque visual hierarch', venue: 'bioRxiv', href: '' },
   { author: 'Jagadeesh A, Najafian S, Wang B, Arcaro MJ, Livingstone MS', title: 'Spatial organization of faces and bodies in single neurons', venue: 'Research Square', href: 'https://www.researchsquare.com/article/rs-10473572/v1' },
   { author: 'Nishio M, Liu X, Xu Y, Zimmemann M, Szwed M, Collignon O, Mackey A, Arcaro MJ', title: 'Thalamocortical architecture shapes structural and functional plasticity after early sensory loss', venue: 'bioRxiv', href: 'https://www.biorxiv.org/content/10.64898/2026.08.05.743029v2' },
   { author: 'Liu X, Zhang Y, Yin Z, Zhen Z, Arcaro MJ', title: 'Brainana: an end-to-end preprocessing framework for macaque neuroimaging', venue: 'bioRxiv', href: 'https://www.biorxiv.org/content/10.64898/2026.06.03.729972v1' },
@@ -31,7 +32,8 @@ const PUBLICATIONS = [
   { year: 'in press', journal: 'Brain and Behavioral Sciences', author: 'Ayzenberg V & Arcaro MJ',                                title: 'The neural correlates of core perceptual capacities in infants', href: 'https://philarchive.org/rec/AYZTNC' },
 
   // 2026
-  { year: '2026', journal: 'Journal of Neuroscience',          author: 'Ajina S, Briggs F, Schneider KA, Arcaro MJ, Liu X, Bhatla N, Rosa M',                                                title: 'Hidden vision and beyond: Multiscale foundations of thalamic organization', href: '' },
+  { year: '2026', journal: 'Trends in Cognitive Sciences',          author: 'Nishio M, Arcaro MJ, Schapiro A, Satterthwaite TD, Bassett DS, Mackey AP',                                                title: 'Stages of human development through the lens of neuroplasticity', href: 'https://www.cell.com/trends/cognitive-sciences/fulltext/S1364-6613(26)00262-7' },
+  { year: '2026', journal: 'Journal of Neuroscience',          author: 'Ajina S, Briggs F, Schneider KA, Arcaro MJ, Liu X, Bhatla N, Rosa M',                                                title: 'Hidden vision and beyond: Multiscale foundations of thalamic organization', href: 'https://www.jneurosci.org/content/46/45/e1185262026' },
   { year: '2026', journal: 'Developmental Science', author: 'Ellwood-Lowe ME, Nishio M, Dufford AJ, Arcaro MJ, Satterthwaite TD, Mackey AP',                                title: 'Cascading periods of language-related brain plasticity across early childhood', href: 'https://onlinelibrary.wiley.com/doi/10.1111/desc.70248' },
   { year: '2026', journal: 'PLOS Biology',          author: 'Oishi H, Berezovskii VK, Livingstone MS, Weiner KS, Arcaro MJ',                                                title: 'Metabolic organization of macaque visual cortex reflects visual field topography and perceptual specialization', href: 'https://journals.plos.org/plosbiology/article?id=10.1371/journal.pbio.3003847' },
   { year: '2026', journal: 'Neuron',                author: 'Ayzenberg V & Arcaro MJ',                                                                                      title: 'Functional organization of the human visual system at birth and across late gestation', href: 'https://www.sciencedirect.com/science/article/pii/S0896627326002679' },
