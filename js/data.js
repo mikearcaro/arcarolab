@@ -5,7 +5,7 @@ const IMG = 'https://www.arcarolab.org/img/research-img/';
 const PEOPLE_IMG = 'https://www.arcarolab.org/img/people-img/';
 
 const PREPRINTS = [
-  { author: 'Najafian S, Berezovskii VK, Arcaro MJ, Livingstone MS', title: 'SInterocular anti-correlation induces eye-specific domains throughout the macaque visual hierarch', venue: 'bioRxiv', href: '' },
+ /* { author: 'Najafian S, Berezovskii VK, Arcaro MJ, Livingstone MS', title: 'Interocular anti-correlation induces eye-specific domains throughout the macaque visual hierarchy', venue: 'bioRxiv', href: '' },*/
   { author: 'Jagadeesh A, Najafian S, Wang B, Arcaro MJ, Livingstone MS', title: 'Spatial organization of faces and bodies in single neurons', venue: 'Research Square', href: 'https://www.researchsquare.com/article/rs-10473572/v1' },
   { author: 'Nishio M, Liu X, Xu Y, Zimmemann M, Szwed M, Collignon O, Mackey A, Arcaro MJ', title: 'Thalamocortical architecture shapes structural and functional plasticity after early sensory loss', venue: 'bioRxiv', href: 'https://www.biorxiv.org/content/10.64898/2026.08.05.743029v2' },
   { author: 'Liu X, Zhang Y, Yin Z, Zhen Z, Arcaro MJ', title: 'Brainana: an end-to-end preprocessing framework for macaque neuroimaging', venue: 'bioRxiv', href: 'https://www.biorxiv.org/content/10.64898/2026.06.03.729972v1' },
