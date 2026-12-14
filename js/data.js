@@ -10,7 +10,6 @@ const PREPRINTS = [
   { author: 'Nishio M, Liu X, Xu Y, Zimmemann M, Szwed M, Collignon O, Mackey A, Arcaro MJ', title: 'Thalamocortical architecture shapes structural and functional plasticity after early sensory loss', venue: 'bioRxiv', href: 'https://www.biorxiv.org/content/10.64898/2026.08.05.743029v2' },
   { author: 'Liu X, Zhang Y, Yin Z, Zhen Z, Arcaro MJ', title: 'Brainana: an end-to-end preprocessing framework for macaque neuroimaging', venue: 'bioRxiv', href: 'https://www.biorxiv.org/content/10.64898/2026.06.03.729972v1' },
   { author: 'Meyer EE, Ong WS, Cottaris NP, Zhang L, Collina J, Brainard DH, Arcaro MJ', title: 'Transformation-tolerant object recognition in tree shrews despite lacking a fovea', venue: 'bioRxiv', href: 'https://www.biorxiv.org/content/10.64898/2026.04.10.717715v1' },
-  { author: 'Kim H, Arcaro MJ, Imam N', title: 'Geometric constraints in the development of primate extrastriate visual cortex', venue: 'bioRxiv', href: 'https://www.biorxiv.org/content/10.64898/2026.02.04.703881v3' },
 ];
 
 // Carousel papers — exactly matching current arcarolab.org homepage slides, in order
@@ -30,7 +29,8 @@ const CAROUSEL_PAPERS = [
 const PUBLICATIONS = [
   // in press
   { year: 'in press', journal: 'Brain and Behavioral Sciences', author: 'Ayzenberg V & Arcaro MJ',                                title: 'The neural correlates of core perceptual capacities in infants', href: 'https://philarchive.org/rec/AYZTNC' },
-
+  { year: 'in press', journal: 'Nature Communications', author: 'Kim H, Arcaro MJ, Imam N', title: 'Self-organization of higher visual areas across the cortical surface', href: 'https://www.biorxiv.org/content/10.64898/2026.02.04.703881v3' },
+    
   // 2026
   { year: '2026', journal: 'Trends in Cognitive Sciences',          author: 'Nishio M, Arcaro MJ, Schapiro A, Satterthwaite TD, Bassett DS, Mackey AP',                                                title: 'Stages of human development through the lens of neuroplasticity', href: 'https://www.cell.com/trends/cognitive-sciences/fulltext/S1364-6613(26)00262-7' },
   { year: '2026', journal: 'Journal of Neuroscience',          author: 'Ajina S, Briggs F, Schneider KA, Arcaro MJ, Liu X, Bhatla N, Rosa M',                                                title: 'Hidden vision and beyond: Multiscale foundations of thalamic organization', href: 'https://www.jneurosci.org/content/46/45/e1185262026' },
