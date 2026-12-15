@@ -114,11 +114,10 @@ function initNews() {
   const clone = document.createElement('div');
   clone.setAttribute('aria-hidden', 'true'); clone.inert = true;
   clone.innerHTML = inner.innerHTML; inner.appendChild(clone);
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let last = 0, position = container.scrollTop;
   function frame(time) {
     const elapsed = Math.min(50, time - (last || time)); last = time;
-    if (!reduced.matches && !document.hidden && !container.matches(':hover, :focus-within')) {
+    if (!document.hidden) {
       if (position >= inner.scrollHeight / 2) position = 0;
       position += elapsed * 0.018;
       container.scrollTop = position;
@@ -128,54 +127,120 @@ function initNews() {
   requestAnimationFrame(frame);
 }
 
-// Native scrolling keeps touch, keyboard focus and no-JavaScript content working.
+// Preserve the original transform-based drag, snap and seamless paper loop.
 function initCarousel() {
   const viewport = document.querySelector('.carousel-viewport');
   const track = document.getElementById('carousel-track');
   const section = track?.closest('.carousel-section');
   if (!viewport || !track || !section) return;
   const cards = [...track.children];
+  const count = cards.length;
+  if (!count) return;
+  function copy(card) {
+    const node = card.cloneNode(true);
+    node.dataset.carouselCopy = 'true';
+    node.setAttribute('aria-hidden', 'true');
+    node.querySelectorAll('a, button, [tabindex]').forEach(element => element.setAttribute('tabindex', '-1'));
+    return node;
+  }
+  track.replaceChildren(...cards.map(copy), ...cards, ...cards.map(copy));
+  viewport.classList.add('carousel-ready');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  let paused = reduced.matches, timer, dragging, suppressClick = false;
+  let current = count, locked = false, dragging = false, suppressClick = false;
+  let timer, settleTimer, startX = 0, dragBase = 0, offset = 0;
   function step() { return cards[0].getBoundingClientRect().width + parseFloat(getComputedStyle(track).gap); }
-  function current() { return Math.round(viewport.scrollLeft / step()); }
-  function go(index) {
-    const max = viewport.scrollWidth - viewport.clientWidth;
-    viewport.scrollTo({ left: Math.min(max, Math.max(0, index * step())), behavior: reduced.matches ? 'instant' : 'smooth' });
+  function visualOffset() {
+    const matrix = getComputedStyle(track).transform;
+    return matrix === 'none' ? offset : -new DOMMatrixReadOnly(matrix).m41;
   }
-  function advance(delta) {
-    const max = viewport.scrollWidth - viewport.clientWidth;
-    if (delta > 0 && viewport.scrollLeft >= max - 2) go(0);
-    else if (delta < 0 && viewport.scrollLeft <= 2) viewport.scrollTo({ left: max, behavior: reduced.matches ? 'instant' : 'smooth' });
-    else go(current() + delta);
+  function draw(value, animate) {
+    offset = value;
+    track.style.transition = animate && !reduced.matches ? 'transform 1.5s linear' : 'none';
+    track.style.transform = `translateX(-${value}px)`;
   }
-  function stop() { clearTimeout(timer); }
-  function start(delay = 3000) {
-    stop();
-    if (paused || document.hidden || section.matches(':hover, :focus-within') || dragging) return;
-    timer = setTimeout(() => { advance(1); start(); }, delay);
+  function settle() {
+    clearTimeout(settleTimer);
+    viewport.scrollLeft = 0;
+    current = count + ((current % count) + count) % count;
+    draw(current * step(), false);
+    locked = false;
   }
-  reduced.addEventListener('change', () => { paused = reduced.matches; start(); });
-  document.getElementById('carousel-prev').addEventListener('click', () => { advance(-1); start(); });
-  document.getElementById('carousel-next').addEventListener('click', () => { advance(1); start(); });
-  viewport.addEventListener('keydown', event => { if (event.target === viewport && ['ArrowLeft', 'ArrowRight'].includes(event.key)) { event.preventDefault(); advance(event.key === 'ArrowRight' ? 1 : -1); } });
-  viewport.addEventListener('pointerdown', event => {
-    if (event.pointerType !== 'mouse' || event.button !== 0) return;
-    dragging = { x: event.clientX, scroll: viewport.scrollLeft }; suppressClick = false; stop();
+  function jumpTo(index, animate) {
+    clearTimeout(settleTimer);
+    const before = visualOffset();
+    current = index;
+    const destination = index * step();
+    draw(destination, animate);
+    if (!animate || reduced.matches || Math.abs(before - destination) < 0.5) settle();
+    else { locked = true; settleTimer = setTimeout(settle, 1600); }
+  }
+  function advance(delta) { if (!dragging && !locked && delta) jumpTo(current + delta, true); }
+  function stopAuto() { clearTimeout(timer); }
+  function startAuto(delay = 3000) {
+    stopAuto();
+    if (reduced.matches || document.hidden || dragging) return;
+    timer = setTimeout(() => { advance(1); startAuto(); }, delay);
+  }
+  track.addEventListener('transitionend', event => {
+    if (!dragging && event.target === track && event.propertyName === 'transform') settle();
   });
-  window.addEventListener('pointermove', event => {
+  document.getElementById('carousel-prev').addEventListener('click', () => { advance(-1); startAuto(); });
+  document.getElementById('carousel-next').addEventListener('click', () => { advance(1); startAuto(); });
+  track.addEventListener('mousedown', event => {
+    if (event.button !== 0) return;
+    stopAuto(); clearTimeout(settleTimer); locked = false;
+    dragBase = visualOffset(); startX = event.clientX;
+    dragging = true; suppressClick = false;
+    draw(dragBase, false);
+    track.style.cursor = 'grabbing';
+    event.preventDefault();
+  });
+  window.addEventListener('mousemove', event => {
     if (!dragging) return;
-    const dx = event.clientX - dragging.x;
-    if (Math.abs(dx) > 8) { suppressClick = true; viewport.scrollLeft = dragging.scroll - dx; }
+    const delta = event.clientX - startX;
+    if (Math.abs(delta) > 8) suppressClick = true;
+    offset = dragBase - delta;
+    track.style.transform = `translateX(-${offset}px)`;
   });
-  window.addEventListener('pointerup', () => { dragging = null; start(); });
-  window.addEventListener('pointercancel', () => { dragging = null; start(); });
-  viewport.addEventListener('click', event => { if (suppressClick) { event.preventDefault(); suppressClick = false; } }, true);
-  viewport.addEventListener('dragstart', event => event.preventDefault());
-  section.addEventListener('mouseenter', stop); section.addEventListener('mouseleave', start);
-  section.addEventListener('focusin', stop); section.addEventListener('focusout', () => setTimeout(start, 0));
-  document.addEventListener('visibilitychange', start);
-  start(1000);
+  function finishDrag() {
+    if (!dragging) return;
+    dragging = false; track.style.cursor = 'grab';
+    const nearest = Math.max(0, Math.min(Math.round(offset / step()), 3 * count - 1));
+    jumpTo(nearest, true); startAuto();
+  }
+  window.addEventListener('mouseup', finishDrag);
+  window.addEventListener('blur', () => { finishDrag(); stopAuto(); });
+  track.addEventListener('click', event => {
+    if (suppressClick) { event.preventDefault(); suppressClick = false; }
+  }, true);
+  track.addEventListener('dragstart', event => event.preventDefault());
+  let touchX = 0;
+  track.addEventListener('touchstart', event => { touchX = event.touches[0].clientX; stopAuto(); }, { passive: true });
+  track.addEventListener('touchend', event => {
+    const delta = event.changedTouches[0].clientX - touchX;
+    if (Math.abs(delta) > 40) advance(delta < 0 ? 1 : -1);
+    startAuto();
+  }, { passive: true });
+  viewport.addEventListener('keydown', event => {
+    if (event.target === viewport && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
+      event.preventDefault(); advance(event.key === 'ArrowRight' ? 1 : -1);
+    }
+  });
+  viewport.addEventListener('focusin', event => {
+    stopAuto(); viewport.scrollLeft = 0;
+    const card = event.target.closest('.carousel-card');
+    const index = cards.indexOf(card);
+    if (index < 0) return;
+    const bounds = viewport.getBoundingClientRect(), box = card.getBoundingClientRect();
+    if (box.left < bounds.left || box.right > bounds.right) jumpTo(count + index, false);
+  });
+  section.addEventListener('mouseenter', stopAuto);
+  section.addEventListener('mouseleave', () => { if (!dragging) startAuto(); });
+  section.addEventListener('focusout', () => setTimeout(() => { if (!section.matches(':focus-within')) startAuto(); }, 0));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopAuto(); else startAuto(); });
+  reduced.addEventListener('change', () => { settle(); startAuto(); });
+  window.addEventListener('resize', () => { if (!dragging) settle(); });
+  requestAnimationFrame(() => requestAnimationFrame(() => { jumpTo(count, false); startAuto(1000); }));
 }
 
 function switchTab(tab) {

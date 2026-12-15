@@ -1539,10 +1539,8 @@ body.retro-mode .species-page-title { font-size: 18px !important; color: #ffdd00
 /* Core content works before scripts run and when JavaScript is disabled. */
 .theme-toggle, .hamburger, .person-link { min-width: 44px; min-height: 44px; }
 .person-link { display: inline-flex; align-items: center; justify-content: center; }
-.carousel-viewport { overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; -ms-overflow-style: none; }
-.news-scroll { overflow-y: auto; scrollbar-width: none; -ms-overflow-style: none; }
-.carousel-track { transform: none; transition: none; will-change: auto; cursor: auto; }
-.carousel-card { scroll-snap-align: start; }
+.carousel-viewport { overflow-x: auto; scrollbar-width: none; -ms-overflow-style: none; }
+.news-scroll { overflow: hidden; scrollbar-width: none; -ms-overflow-style: none; }
 .carousel-title:focus-within { -webkit-line-clamp: unset; overflow: visible; }
 .person-name { line-height: 1.4; }
 .coming-soon { display: inline-block; color: var(--ink2); cursor: default; }
@@ -1576,3 +1574,5 @@ html.retro-pending body, body.retro-mode {
 #toolbar a.logo { max-width: calc(100% - 12px); }
 html:not(.site-enhanced) #toolbar .nav-right { flex-shrink: 1; min-width: 0; width: 100%; }
 .carousel-viewport::-webkit-scrollbar, .news-scroll::-webkit-scrollbar { display: none; width: 0; height: 0; }
+
+.carousel-viewport.carousel-ready { overflow: hidden; }

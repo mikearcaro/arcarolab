@@ -161,20 +161,71 @@ test('publication and conference tabs show complete data', async () => {
 test('carousel preserves arrow and keyboard navigation without added controls', async () => {
   const { page, ctx } = await pageFor('index', { reducedMotion: 'reduce' });
   const viewport = page.locator('.carousel-viewport');
-  await page.locator('.carousel-card').first().waitFor();
+  await page.waitForFunction(() => document.getElementById('carousel-track').style.transform);
+  const position = () => page.locator('#carousel-track').evaluate(e => new DOMMatrixReadOnly(getComputedStyle(e).transform).m41);
   assert.equal(await page.locator('#carousel-pause, #news-pause, #carousel-dots, .dot').count(), 0);
   assert.equal(await viewport.evaluate(e => getComputedStyle(e).scrollbarWidth), 'none');
-  assert.equal(await page.locator('#news-scroll').evaluate(e => getComputedStyle(e).scrollbarWidth), 'none');
+  assert.equal(await page.locator('#news-scroll').evaluate(e => getComputedStyle(e).overflowY), 'hidden');
+  const initial = await position();
   await page.locator('#carousel-next').click();
-  await page.waitForFunction(() => document.querySelector('.carousel-viewport').scrollLeft > 0);
+  await page.waitForFunction(old => new DOMMatrixReadOnly(getComputedStyle(document.getElementById('carousel-track')).transform).m41 < old, initial);
+  const desktop = await position();
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForFunction(old => new DOMMatrixReadOnly(getComputedStyle(document.getElementById('carousel-track')).transform).m41 !== old, desktop);
   await viewport.focus();
-  const before = await viewport.evaluate(e => e.scrollLeft);
+  const before = await position();
   await page.keyboard.press('ArrowRight');
-  await page.waitForFunction(old => document.querySelector('.carousel-viewport').scrollLeft > old, before);
-  await page.locator('.carousel-title-link').last().focus();
-  assert(await page.locator('.carousel-title-link').last().isVisible());
-  assert.equal(await page.locator('.carousel-card').count(), content.CAROUSEL_PAPERS.length);
+  await page.waitForFunction(old => new DOMMatrixReadOnly(getComputedStyle(document.getElementById('carousel-track')).transform).m41 < old, before);
+  const lastLink = page.locator('.carousel-card:not([data-carousel-copy]) .carousel-title-link').last();
+  await lastLink.focus();
+  assert(await lastLink.isVisible());
+  assert.equal(await page.locator('.carousel-card:not([data-carousel-copy])').count(), content.CAROUSEL_PAPERS.length);
+  await ctx.close();
+});
+
+test('mouse dragging follows small movements continuously and snaps smoothly on release', async () => {
+  const { page, ctx } = await pageFor('index', { viewport: { width: 1440, height: 1000 }, reducedMotion: 'no-preference' });
+  await page.waitForFunction(() => document.getElementById('carousel-track').style.transform);
+  const viewport = page.locator('.carousel-viewport');
+  await viewport.scrollIntoViewIfNeeded();
+  const box = await viewport.boundingBox();
+  const position = () => page.locator('#carousel-track').evaluate(e => new DOMMatrixReadOnly(getComputedStyle(e).transform).m41);
+  const x = box.x + 280, y = box.y + 80;
+  await page.mouse.move(x, y); await page.mouse.down();
+  const original = await position();
+  for (const delta of [4, 20, 40, 220]) {
+    await page.mouse.move(x - delta, y);
+    assert(Math.abs((await position()) - (original - delta)) < 1, `Drag should follow ${delta}px without scroll snapping`);
+  }
+  await page.mouse.up();
+  assert.equal(await page.locator('#carousel-track').evaluate(e => getComputedStyle(e).transitionDuration), '1.5s');
+  const step = await page.locator('.carousel-card').first().evaluate(e => e.getBoundingClientRect().width + parseFloat(getComputedStyle(e.parentElement).gap));
+  const target = -Math.round((-original + 220) / step) * step;
+  await page.waitForFunction(expected => Math.abs(new DOMMatrixReadOnly(getComputedStyle(document.getElementById('carousel-track')).transform).m41 - expected) < 1, target);
+  await page.waitForTimeout(120);
+  // A press/release without movement must not leave navigation locked.
+  await page.mouse.down(); await page.mouse.up();
+  const beforeNext = await position();
+  await page.locator('#carousel-next').click();
+  await page.waitForFunction(before => new DOMMatrixReadOnly(getComputedStyle(document.getElementById('carousel-track')).transform).m41 < before - 20, beforeNext);
+  await ctx.close();
+});
+
+test('Lab News autoscrolls over hover and cannot be manually scrolled', async () => {
+  const { page, ctx } = await pageFor('index', { reducedMotion: 'reduce' });
+  const news = page.locator('#news-scroll');
+  await news.scrollIntoViewIfNeeded();
+  const box = await news.boundingBox();
+  await page.mouse.move(box.x + 40, box.y + 40);
+  assert.equal(await news.getAttribute('tabindex'), null);
+  assert.equal(await news.evaluate(e => getComputedStyle(e).overflowY), 'hidden');
+  const before = await news.evaluate(e => e.scrollTop);
+  await page.waitForFunction(previous => document.getElementById('news-scroll').scrollTop > previous + 3, before);
+  const wheelStart = await news.evaluate(e => e.scrollTop);
+  await page.mouse.wheel(0, 200);
+  await page.waitForTimeout(150);
+  const movement = (await news.evaluate(e => e.scrollTop)) - wheelStart;
+  assert(movement >= 0 && movement < 30, 'Wheel must not move the news list by its scroll delta');
   await ctx.close();
 });
 
