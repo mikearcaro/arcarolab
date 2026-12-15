@@ -29,8 +29,13 @@ function carouselCardHtml(paper) {
     <div class="carousel-title">${paperLink(paper, 'carousel-title-link')}</div><div class="carousel-author">${escHtml(paper.author)}</div></article>`;
 }
 function newsPassHtml() {
-  return NEWS.map(item => `<div class="news-item"><div class="news-date">${escHtml(item.date)}</div>
+  const standby = `<div class="news-item news-standby"><div class="news-body">Please stand by ...</div></div>`;
+  const items = NEWS.map(item => `<div class="news-item"><div class="news-date">${escHtml(item.date)}</div>
     <div class="news-body">${escHtml(item.body)}${item.link ? ` <a href="${escHtml(item.link)}" target="_blank" rel="noopener noreferrer">Read <span class="sr-only">${escHtml(item.body)}</span> &rarr;</a>` : ''}</div></div>`).join('');
+  const end = `<div class="news-item news-end-transmission"><div class="news-transmission-label">End of transmission</div>
+    <div class="transmission-lines"><div class="line line-100"></div><div class="line line-75"></div><div class="line line-56"></div><div class="line line-42"></div><div class="line line-32"></div></div>
+    </div><div class="news-gap-spacer"></div>`;
+  return standby + items + end;
 }
 function personCardHtml(person) {
   const links = person.links.map(link => `<a class="person-link" href="${escHtml(link.href)}" target="_blank" rel="noopener noreferrer">${escHtml(link.label)}<span class="sr-only">: ${escHtml(person.name)}</span></a>`).join('');
@@ -132,7 +137,6 @@ function speciesHtml() {
     return '<section class="species-section' + (reverse ? ' reverse' : '') + '" id="' + sp.id + '">'
       + '<div class="species-grid">'
       + '<div>'
-      + '<div class="species-label">' + String(i + 1).padStart(2, '0') + '</div>'
       + '<h2 class="species-name">' + escHtml(sp.commonName) + '</h2>'
       + '<div class="species-latin">' + escHtml(sp.latinName) + '</div>'
       + '<p class="species-why">' + escHtml(sp.labWork) + '</p>'

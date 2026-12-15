@@ -60,6 +60,7 @@ for (const width of [320, 390, 768, 1024, 1440]) for (const name of pages) {
     assert.deepEqual(errors, []);
     assert.deepEqual(missing, []);
     assert.equal(await page.locator('h1').count(), 1);
+    if (name === 'species') assert.equal(await page.locator('.species-label').count(), 0);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     const ids = await page.locator('[id]').evaluateAll(elements => elements.map(e => e.id));
     assert.equal(ids.length, new Set(ids).size, 'Duplicate DOM IDs');
@@ -157,13 +158,13 @@ test('publication and conference tabs show complete data', async () => {
   await ctx.close();
 });
 
-test('carousel supports arrows, repeated selection, resizing and keyboard browsing', async () => {
+test('carousel preserves arrow and keyboard navigation without added controls', async () => {
   const { page, ctx } = await pageFor('index', { reducedMotion: 'reduce' });
   const viewport = page.locator('.carousel-viewport');
-  await page.locator('.dot').first().waitFor();
-  assert.equal(await page.locator('#carousel-pause').getAttribute('aria-pressed'), 'true');
-  assert.equal(await page.locator('#news-pause').getAttribute('aria-pressed'), 'true');
-  await page.locator('.dot.active').click();
+  await page.locator('.carousel-card').first().waitFor();
+  assert.equal(await page.locator('#carousel-pause, #news-pause, #carousel-dots, .dot').count(), 0);
+  assert.equal(await viewport.evaluate(e => getComputedStyle(e).scrollbarWidth), 'none');
+  assert.equal(await page.locator('#news-scroll').evaluate(e => getComputedStyle(e).scrollbarWidth), 'none');
   await page.locator('#carousel-next').click();
   await page.waitForFunction(() => document.querySelector('.carousel-viewport').scrollLeft > 0);
   await page.setViewportSize({ width: 390, height: 844 });

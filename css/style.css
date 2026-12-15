@@ -1226,8 +1226,6 @@ body.retro-mode .carousel-year { color: #ffdd00 !important; }
 body.retro-mode .carousel-journal { color: #0af !important; }
 body.retro-mode .carousel-title { color: #d4e8d4 !important; font-size: 11px !important; line-height: 1.8 !important; }
 body.retro-mode .carousel-author { color: #91b79a !important; font-size: 9px !important; }
-body.retro-mode .dot { background: #1a2a1a !important; }
-body.retro-mode .dot.active { background: #ffdd00 !important; }
 body.retro-mode .carousel-btn { border-color: #00aa55 !important; color: #00aa55 !important; background: #050a05 !important; }
 body.retro-mode .carousel-btn:active,
 body.retro-mode .carousel-btn.btn-clicked { background: #00aa55 !important; color: #000 !important; border-color: #00aa55 !important; }
@@ -1532,30 +1530,25 @@ body.retro-mode .species-page-title { font-size: 18px !important; color: #ffdd00
 .skip-link { position:fixed; top:-100px; left:16px; z-index:100001; padding:12px; background:var(--bg); color:var(--ink); }
 .skip-link:focus { top:16px; }
 :focus-visible { outline:3px solid var(--red); outline-offset:4px; }
-.motion-toggle { border:1px solid var(--ruleS); border-radius:4px; padding:6px 10px; background:var(--bg); color:var(--ink); cursor:pointer; font-family:inherit; font-size:12px; line-height:1.5; }
 .carousel-controls { flex-wrap:wrap; }
-.news-scroll { overflow-y:auto; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior:auto; }
   *, *::before, *::after { animation:none !important; transition:none !important; }
 }
 
 /* Core content works before scripts run and when JavaScript is disabled. */
-.theme-toggle, .hamburger, .motion-toggle, .person-link { min-width: 44px; min-height: 44px; }
+.theme-toggle, .hamburger, .person-link { min-width: 44px; min-height: 44px; }
 .person-link { display: inline-flex; align-items: center; justify-content: center; }
-.carousel-viewport { overflow-x: auto; padding-bottom: 8px; scroll-snap-type: x proximity; scrollbar-width: thin; }
+.carousel-viewport { overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; -ms-overflow-style: none; }
+.news-scroll { overflow-y: auto; scrollbar-width: none; -ms-overflow-style: none; }
 .carousel-track { transform: none; transition: none; will-change: auto; cursor: auto; }
 .carousel-card { scroll-snap-align: start; }
 .carousel-title:focus-within { -webkit-line-clamp: unset; overflow: visible; }
-.carousel-dots { display: flex; flex-wrap: wrap; padding: 12px var(--px) 0; gap: 2px; }
-.dot, .dot.active { width: 44px; height: 44px; border: 0; background: transparent; border-radius: 4px; position: relative; }
-.dot::after { content: ''; position: absolute; width: 22px; height: 3px; background: var(--ruleS); left: 11px; top: 20px; }
-.dot.active::after { background: var(--red); }
 .person-name { line-height: 1.4; }
 .coming-soon { display: inline-block; color: var(--ink2); cursor: default; }
 html:not(.site-enhanced) .theme-toggle, html:not(.site-enhanced) .hamburger,
-html:not(.site-enhanced) .motion-toggle, html:not(.site-enhanced) .carousel-btn,
-html:not(.site-enhanced) .carousel-dots, html:not(.site-enhanced) .pub-tab-btn { display: none; }
+html:not(.site-enhanced) .carousel-btn,
+html:not(.site-enhanced) .pub-tab-btn { display: none; }
 html:not(.site-enhanced) #tab-publications, html:not(.site-enhanced) #tab-conferences { display: block !important; }
 html:not(.site-enhanced) #toolbar { position: static; flex-wrap: wrap; gap: 20px; }
 html:not(.site-enhanced) .nav-links { display: flex; position: static; flex-direction: row; flex-wrap: wrap; padding: 0; border: 0; gap: 16px; }
@@ -1572,19 +1565,14 @@ html.retro-pending body, body.retro-mode {
   --bg: #050a05; --bg2: #000d00; --ink: #d4e8d4; --ink2: #a4c7a8;
   --ink3: #91b79a; --red: #ffdd00; --trait-positive: #93c5fd; --trait-negative: #ff8a9a;
 }
-body.retro-mode .dot { background: transparent !important; }
-body.retro-mode .dot::after { background: #91b79a; }
-body.retro-mode .dot.active::after { background: #ffdd00; }
 
 /* Let the logo share a narrow header with fixed-size navigation controls. */
 #toolbar a.logo { min-width: 0; flex-shrink: 1; margin-right: 12px; }
 #toolbar a.logo img { max-width: 100%; object-fit: contain; object-position: left center; }
 #toolbar .nav-right { flex-shrink: 0; }
 .carousel-viewport { scroll-padding-inline: var(--px); }
-.carousel-dots { display: grid; grid-template-columns: repeat(10, minmax(24px, 1fr)); gap: 0; max-width: 600px; }
-.dot, .dot.active { width: 100%; min-width: 24px; }
-.dot::after { left: 50%; transform: translateX(-50%); }
 
 .pub-tab-bar { flex-wrap: wrap; }
 #toolbar a.logo { max-width: calc(100% - 12px); }
 html:not(.site-enhanced) #toolbar .nav-right { flex-shrink: 1; min-width: 0; width: 100%; }
+.carousel-viewport::-webkit-scrollbar, .news-scroll::-webkit-scrollbar { display: none; width: 0; height: 0; }

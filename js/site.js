@@ -114,14 +114,11 @@ function initNews() {
   const clone = document.createElement('div');
   clone.setAttribute('aria-hidden', 'true'); clone.inert = true;
   clone.innerHTML = inner.innerHTML; inner.appendChild(clone);
-  let paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const button = document.getElementById('news-pause');
-  function update() { button.setAttribute('aria-pressed', String(paused)); button.textContent = paused ? 'Play news' : 'Pause news'; }
-  update(); button.addEventListener('click', () => { paused = !paused; update(); });
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let last = 0, position = container.scrollTop;
   function frame(time) {
     const elapsed = Math.min(50, time - (last || time)); last = time;
-    if (!paused && !document.hidden && !container.matches(':hover, :focus-within')) {
+    if (!reduced.matches && !document.hidden && !container.matches(':hover, :focus-within')) {
       if (position >= inner.scrollHeight / 2) position = 0;
       position += elapsed * 0.018;
       container.scrollTop = position;
@@ -138,16 +135,10 @@ function initCarousel() {
   const section = track?.closest('.carousel-section');
   if (!viewport || !track || !section) return;
   const cards = [...track.children];
-  const dots = document.getElementById('carousel-dots');
-  dots.innerHTML = cards.map((_, i) => `<button class="dot${i === 0 ? ' active' : ''}" type="button" data-i="${i}" aria-label="Show paper ${i + 1} of ${cards.length}"${i === 0 ? ' aria-current="true"' : ''}></button>`).join('');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let paused = reduced.matches, timer, dragging, suppressClick = false;
-  const pause = document.getElementById('carousel-pause');
   function step() { return cards[0].getBoundingClientRect().width + parseFloat(getComputedStyle(track).gap); }
   function current() { return Math.round(viewport.scrollLeft / step()); }
-  function updateDots() {
-    [...dots.children].forEach((dot, i) => { const active = i === current(); dot.classList.toggle('active', active); if (active) dot.setAttribute('aria-current', 'true'); else dot.removeAttribute('aria-current'); });
-  }
   function go(index) {
     const max = viewport.scrollWidth - viewport.clientWidth;
     viewport.scrollTo({ left: Math.min(max, Math.max(0, index * step())), behavior: reduced.matches ? 'instant' : 'smooth' });
@@ -159,19 +150,14 @@ function initCarousel() {
     else go(current() + delta);
   }
   function stop() { clearTimeout(timer); }
-  function start() {
+  function start(delay = 3000) {
     stop();
     if (paused || document.hidden || section.matches(':hover, :focus-within') || dragging) return;
-    timer = setTimeout(() => { advance(1); start(); }, 5000);
+    timer = setTimeout(() => { advance(1); start(); }, delay);
   }
-  function updatePause() { pause.setAttribute('aria-pressed', String(paused)); pause.textContent = paused ? 'Play papers' : 'Pause papers'; }
-  updatePause();
-  pause.addEventListener('click', () => { paused = !paused; updatePause(); start(); });
-  reduced.addEventListener('change', () => { paused = reduced.matches; updatePause(); start(); });
+  reduced.addEventListener('change', () => { paused = reduced.matches; start(); });
   document.getElementById('carousel-prev').addEventListener('click', () => { advance(-1); start(); });
   document.getElementById('carousel-next').addEventListener('click', () => { advance(1); start(); });
-  dots.addEventListener('click', event => { const dot = event.target.closest('.dot'); if (dot) { go(Number(dot.dataset.i)); start(); } });
-  viewport.addEventListener('scroll', updateDots, { passive: true });
   viewport.addEventListener('keydown', event => { if (event.target === viewport && ['ArrowLeft', 'ArrowRight'].includes(event.key)) { event.preventDefault(); advance(event.key === 'ArrowRight' ? 1 : -1); } });
   viewport.addEventListener('pointerdown', event => {
     if (event.pointerType !== 'mouse' || event.button !== 0) return;
@@ -189,8 +175,7 @@ function initCarousel() {
   section.addEventListener('mouseenter', stop); section.addEventListener('mouseleave', start);
   section.addEventListener('focusin', stop); section.addEventListener('focusout', () => setTimeout(start, 0));
   document.addEventListener('visibilitychange', start);
-  window.addEventListener('resize', updateDots);
-  start();
+  start(1000);
 }
 
 function switchTab(tab) {
