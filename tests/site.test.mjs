@@ -1,0 +1,378 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile, access, readdir } from 'node:fs/promises';
+import { runInNewContext } from 'node:vm';
+import { execFileSync } from 'node:child_process';
+import { chromium, webkit } from 'playwright';
+import http from 'node:http';
+import { createHash } from 'node:crypto';
+import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { createServer } from './server.mjs';
+
+let browser, server, origin, release;
+before(async () => {
+  release = JSON.parse(await readFile('dist/version.json'));
+  server = createServer();
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  origin = 'http://127.0.0.1:' + server.address().port;
+  browser = await (process.env.SITE_TEST_BROWSER === 'webkit' ? webkit : chromium).launch({ headless: true,
+    ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) });
+});
+after(async () => { await browser?.close(); await new Promise(resolve => server?.close(resolve)); });
+async function context(options = {}) {
+  const ctx = await browser.newContext(options);
+  ctx.setDefaultTimeout(10000);
+  // Third-party services are audited separately. Tests must never submit real attendance.
+  await ctx.route('**/*', route => route.request().url().startsWith(origin)
+    ? route.continue() : route.abort());
+  return ctx;
+}
+async function pageFor(name = 'index', options = {}) {
+  const ctx = await context(options);
+  const page = await ctx.newPage();
+  await page.goto(origin + '/' + name + '.html', { waitUntil: 'domcontentloaded' });
+  return { page, ctx };
+}
+const pages = ['index', 'research', 'species', 'people', 'publications', 'conferences', 'tools-and-data', 'attendance'];
+for (const width of [390, 768, 1440]) for (const name of pages) {
+  test(`${name}: renders without errors or local broken resources at ${width}px`, async () => {
+    const ctx = await context({ viewport: { width, height: 900 } });
+    const page = await ctx.newPage();
+    const errors = [], missing = [];
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('response', r => { if (r.url().startsWith(origin) && r.status() >= 400) missing.push(r.url()); });
+    await page.goto(origin + '/' + name + '.html', { waitUntil: 'load' });
+    await page.evaluate(async () => {
+      for (let y = 0; y < document.body.scrollHeight; y += 700) {
+        scrollTo(0, y); await new Promise(r => setTimeout(r, 15));
+      }
+    });
+    await page.locator('img').evaluateAll(images => images.forEach(i => { i.loading = 'eager'; }));
+    await page.waitForFunction(() => [...document.images].filter(i => i.src.startsWith(location.origin)).every(i => i.complete), null, { timeout: 10000 });
+    assert.deepEqual(await page.locator('img').evaluateAll(images => images.filter(i => i.src.startsWith(location.origin) && !i.naturalWidth).map(i => i.src)), []);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(missing, []);
+    assert.equal(await page.locator('h1').count(), 1);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    const ids = await page.locator('[id]').evaluateAll(elements => elements.map(e => e.id));
+    assert.equal(ids.length, new Set(ids).size, 'Duplicate DOM IDs');
+    if (name !== 'attendance') {
+      assert.equal(await page.locator('#toolbar a').count(), 6);
+      assert.equal(await page.locator('footer').count(), 1);
+      const anchors = await page.locator('a[href^="#"]').evaluateAll(links => links.map(a => a.getAttribute('href').slice(1)).filter(id => id && !document.getElementById(id)));
+      assert.deepEqual(anchors, [], 'Broken section anchors');
+    }
+    await ctx.close();
+  });
+}
+
+test('build versions all HTML, CSS, JS and dynamic local media; excludes source files', async () => {
+  assert.match(release.version, /^[a-f0-9]{16}$/);
+  const ctx = await context();
+  for (const name of pages) {
+    const page = await ctx.newPage();
+    await page.goto(origin + '/' + name + '.html');
+    assert.equal(await page.locator('meta[name="site-version"]').getAttribute('content'), release.version);
+    const assets = await page.locator('script[src],link[rel="stylesheet"]').evaluateAll(es => es.map(e => e.src || e.href).filter(v => v.startsWith(location.origin)));
+    assert(assets.every(url => /\.[a-f0-9]{16}\.(js|css)$/.test(url)), assets.join('\n'));
+    const media = await page.locator('img[src],video[src],image[href],a[href*="pdf/"]').evaluateAll(es => es.map(e => e.getAttribute('src') || e.getAttribute('href')).filter(v => v && !/^https?:/.test(v)));
+    assert(media.every(url => new URL(url, origin).searchParams.get('v') === release.version), media.join('\n'));
+    await page.close();
+  }
+  await ctx.close();
+  assert.equal((await readdir('dist')).includes('node_modules'), false);
+  await assert.rejects(access('dist/img/core-img/arcarolab_single.psd'));
+  await access('dist/.nojekyll');
+});
+
+test('build is reproducible and every data reference resolves locally', async () => {
+  const original = await readFile('dist/version.json', 'utf8');
+  execFileSync(process.execPath, ['scripts/build.mjs']);
+  assert.equal(await readFile('dist/version.json', 'utf8'), original);
+  const source = await readFile('js/data.js', 'utf8');
+  const data = runInNewContext(source + ';[PREPRINTS,CAROUSEL_PAPERS,PUBLICATIONS,NEWS,LAB_MEMBERS,ALUMNI,COLLABORATORS,RESEARCH_THEMES,OPENSCIENCE_PROJECTS,PRESENTATIONS,SPECIES]', { assetUrl: x => x });
+  const urls = new Set();
+  function walk(v) {
+    if (typeof v === 'string' && /^(img|pdf)\//.test(v)) urls.add(v);
+    else if (v && typeof v === 'object') Object.values(v).forEach(walk);
+  }
+  walk(data);
+  for (const url of urls) await access('dist/' + url);
+});
+
+test('blocked storage still renders every page and allows theme toggling', async () => {
+  const ctx = await context();
+  await ctx.addInitScript(() => {
+    for (const key of ['localStorage', 'sessionStorage']) Object.defineProperty(window, key, { get() { throw new DOMException('Blocked', 'SecurityError'); } });
+  });
+  for (const name of pages.filter(n => n !== 'attendance')) {
+    const page = await ctx.newPage(); const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto(origin + '/' + name + '.html');
+    await page.locator('#theme-toggle').click();
+    assert.deepEqual(errors, []);
+    assert.equal(await page.locator('#toolbar a').count(), 6);
+    await page.close();
+  }
+  await ctx.close();
+});
+
+test('theme persists, navigation works, and mobile Escape restores focus', async () => {
+  const { page, ctx } = await pageFor('index', { viewport: { width: 390, height: 844 } });
+  await page.locator('#theme-toggle').click();
+  const theme = await page.locator('html').getAttribute('data-theme');
+  await page.locator('#hamburger').click();
+  assert.equal(await page.locator('#hamburger').getAttribute('aria-expanded'), 'true');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#hamburger').getAttribute('aria-expanded'), 'false');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'hamburger');
+  await page.locator('#hamburger').click();
+  await page.locator('#nav-links a[href="people.html"]').click();
+  await page.waitForURL('**/people.html');
+  await page.locator('.person-card').first().waitFor();
+  assert.equal(await page.locator('html').getAttribute('data-theme'), theme);
+  assert.equal(await page.locator('#nav-links .current').textContent(), 'People');
+  assert(await page.locator('.person-card').count() > 0);
+  await ctx.close();
+});
+
+test('publication and conference tabs show complete data', async () => {
+  const { page, ctx } = await pageFor('publications');
+  const counts = await page.evaluate(() => [PUBLICATIONS.length, PREPRINTS.length, PRESENTATIONS.length]);
+  assert.equal(await page.locator('#publications-list .pub-entry').count(), counts[0]);
+  assert.equal(await page.locator('#preprints-list .pub-entry').count(), counts[1]);
+  assert.equal(await page.locator('#conferences-list .conf-entry').count(), counts[2]);
+  await page.locator('[data-tab="conferences"]').click();
+  assert(await page.locator('#tab-conferences').isVisible());
+  assert.equal(await page.locator('#tab-publications').isVisible(), false);
+  await page.locator('[data-tab="publications"]').click();
+  assert(await page.locator('#tab-publications').isVisible());
+  await ctx.close();
+});
+
+test('carousel survives clicking the current dot, resize, dragging and reduced motion', async () => {
+  const { page, ctx } = await pageFor('index', { reducedMotion: 'reduce' });
+  await page.waitForFunction(() => document.getElementById('carousel-track').style.transform);
+  assert.equal(await page.locator('#carousel-pause').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('#news-pause').getAttribute('aria-pressed'), 'true');
+  const before = await page.locator('#carousel-track').evaluate(e => e.style.transform);
+  await page.locator('.dot.active').dispatchEvent('click');
+  await page.locator('#carousel-next').click();
+  const moved = await page.locator('#carousel-track').evaluate(e => e.style.transform);
+  assert.notEqual(moved, before);
+  await page.waitForTimeout(30);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForFunction(old => document.getElementById('carousel-track').style.transform !== old, moved);
+  const afterResize = await page.locator('#carousel-track').evaluate(e => e.style.transform);
+  assert.notEqual(afterResize, moved);
+  await page.locator('#carousel-track').dispatchEvent('mousedown', { button: 0, clientX: 200 });
+  await page.evaluate(() => dispatchEvent(new MouseEvent('mouseup', { clientX: 200 })));
+  await page.waitForTimeout(30);
+  await page.locator('#carousel-next').click();
+  assert.notEqual(await page.locator('#carousel-track').evaluate(e => e.style.transform), afterResize);
+  await ctx.close();
+});
+
+test('retro mode swaps existing images and fully restores the normal theme', async () => {
+  const { page, ctx } = await pageFor('index');
+  const missing = [];
+  page.on('response', r => { if (r.url().startsWith(origin) && r.status() >= 400) missing.push(r.url()); });
+  async function konami() { for (const key of ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a']) await page.keyboard.press(key); }
+  await konami();
+  await page.waitForTimeout(1000);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.body.classList.contains('retro-mode'));
+  assert.match(await page.locator('.hero-bg').getAttribute('src'), /people-img\/rainbowbrain_8bit\.png/);
+  await page.reload();
+  await page.waitForFunction(() => document.body.classList.contains('retro-mode'));
+  await konami();
+  assert.equal(await page.locator('html').evaluate(e => e.classList.contains('retro-pending')), false);
+  assert.equal(await page.locator('body').evaluate(e => e.classList.contains('retro-mode')), false);
+  assert.deepEqual(missing, []);
+  await ctx.close();
+});
+
+test('outdated tab offers one update and preserves form values, query and fragment', async () => {
+  const ctx = await context();
+  const page = await ctx.newPage();
+  const next = '0123456789abcdef'; let checks = 0;
+  await page.route('**/version.json?*', route => { checks++; return route.fulfill({ json: { version: next } }); });
+  await page.route('https://psyc1230.arcarolab.org/**', route => route.fulfill({ json: {} }));
+  await page.goto(origin + '/attendance.html?token=test-token#form');
+  await page.locator('#name').fill('Example Student');
+  await page.locator('#email').fill('student@upenn.edu');
+  await page.locator('#site-update-notice button').waitFor();
+  assert.equal(await page.locator('#site-update-notice').count(), 1);
+  assert.equal(await page.locator('#name').inputValue(), 'Example Student');
+  assert.equal(checks, 1);
+  await page.locator('#site-update-notice button').click();
+  await page.waitForURL(url => url.searchParams.get('site-version') === next);
+  const url = new URL(page.url());
+  assert.equal(url.searchParams.get('token'), 'test-token');
+  assert.equal(url.hash, '#form');
+  await ctx.close();
+});
+
+for (const response of ['same', 'offline', 'malformed', 'invalid']) test(`update check handles ${response} without errors or reloads`, async () => {
+  const ctx = await context(); const page = await ctx.newPage(); const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.route('**/version.json?*', route => response === 'offline' ? route.abort()
+    : response === 'malformed' ? route.fulfill({ body: '<html>not JSON</html>' })
+    : route.fulfill({ json: { version: response === 'same' ? release.version : 'not-a-release' } }));
+  await page.goto(origin + '/people.html');
+  await page.waitForTimeout(100);
+  assert.deepEqual(errors, []);
+  assert.equal(await page.locator('#site-update-notice').count(), 0);
+  assert.equal(new URL(page.url()).search, '');
+  await ctx.close();
+});
+
+test('update polling bypasses caches on return to a tab and suppresses duplicate notices', async () => {
+  const ctx = await context(); const page = await ctx.newPage();
+  let checks = 0; const requests = [];
+  await page.route('**/version.json?*', route => {
+    requests.push(route.request().url());
+    return route.fulfill({ json: { version: ++checks === 1 ? release.version : 'abcdef0123456789' } });
+  });
+  await page.clock.install();
+  await page.goto(origin + '/people.html');
+  await page.waitForTimeout(30);
+  await page.clock.fastForward(61000);
+  await page.evaluate(() => dispatchEvent(new Event('focus')));
+  await page.locator('#site-update-notice button').waitFor();
+  await page.clock.fastForward(310000);
+  assert.equal(await page.locator('#site-update-notice').count(), 1);
+  assert(requests.length >= 2);
+  assert.equal(new Set(requests).size, requests.length);
+  await ctx.close();
+});
+
+test('attendance validates names and Penn domains, normalizes data, and blocks double submission', async () => {
+  const ctx = await context(); const page = await ctx.newPage();
+  let submissions = 0, submitted = '';
+  await page.route('https://psyc1230.arcarolab.org/**', async route => {
+    if (route.request().url().endsWith('/submit')) {
+      submissions++; submitted = route.request().postData();
+      await new Promise(r => setTimeout(r, 100));
+    }
+    await route.fulfill({ json: { message: 'Test submission accepted.' } });
+  });
+  await page.goto(origin + '/attendance.html?token=test-token');
+  const valid = await page.evaluate(() => ['a@upenn.edu','a@sas.upenn.edu','a@evilupenn.edu','a@upenn.edu.evil','a@x.com.upenn.edu.evil','a.upenn.edu','@upenn.edu','a@@upenn.edu'].map(isValidPennEmail));
+  assert.deepEqual(valid, [true,true,false,false,false,false,false,false]);
+  await page.locator('#name').fill('   ');
+  await page.locator('#email').fill('Student@SAS.UPENN.EDU');
+  await page.locator('#submitButton').click();
+  assert.equal(submissions, 0);
+  assert.match(await page.locator('#status').textContent(), /name/);
+  await page.locator('#name').fill(' Example Student ');
+  await page.locator('#submitButton').click();
+  await page.locator('#attendanceForm').dispatchEvent('submit');
+  await page.locator('#confirmation').waitFor({ state: 'visible' });
+  assert.equal(submissions, 1);
+  assert.match(submitted, /student@sas.upenn.edu/);
+  assert.match(submitted, /test-token/);
+  await ctx.close();
+});
+
+test('attendance missing-token, server-error and retry paths remain usable', async () => {
+  const { page, ctx } = await pageFor('attendance');
+  assert.equal(await page.locator('#attendanceForm').isVisible(), false);
+  assert.match(await page.locator('#status').textContent(), /QR code/);
+  let fail = true;
+  await page.route('https://psyc1230.arcarolab.org/**', route => route.fulfill({ status: route.request().url().endsWith('/submit') && fail ? 500 : 200,
+    json: fail ? {} : { message: 'Accepted' } }));
+  await page.goto(origin + '/attendance.html?token=test-token');
+  await page.locator('#name').fill('Example Student');
+  await page.locator('#email').fill('student@upenn.edu');
+  await page.locator('#submitButton').click();
+  await page.waitForFunction(() => document.getElementById('status').textContent.includes('Submit failed'));
+  assert.equal(await page.locator('#submitButton').isEnabled(), true);
+  assert.doesNotMatch(await page.locator('#status').textContent(), /Attendance submitted/);
+  fail = false;
+  await page.locator('#submitButton').click();
+  await page.locator('#confirmation').waitFor({ state: 'visible' });
+  await ctx.close();
+});
+
+for (const scenario of ['retain', 'first-deploy', 'unsafe-path', 'corrupted-asset']) {
+  test(`deployment retention: ${scenario}`, async () => {
+    const fixture = await mkdtemp(path.join(tmpdir(), 'arcarolab-retention-'));
+    const code = 'console.log("previous release");';
+    const hash = createHash('sha256').update(code).digest('hex').slice(0, 16);
+    const asset = `js/site.${hash}.js`;
+    const previous = { version: '1111111111111111', assets: { 'js/site.js': scenario === 'unsafe-path' ? '../../outside.js' : asset },
+      previousReleases: Array.from({ length: 8 }, (_, i) => ({ version: String(i + 2).repeat(16), assets: [asset] })) };
+    const upstream = http.createServer((req, res) => {
+      if (req.url.startsWith('/version.json')) {
+        res.writeHead(scenario === 'first-deploy' ? 404 : 200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(previous));
+      } else res.end(scenario === 'corrupted-asset' ? 'corrupted' : code);
+    });
+    await new Promise(resolve => upstream.listen(0, '127.0.0.1', resolve));
+    try {
+      await mkdir(path.join(fixture, 'dist'));
+      await writeFile(path.join(fixture, 'dist/version.json'), JSON.stringify(release));
+      const execute = () => promisify(execFile)(process.execPath, [path.resolve('scripts/retain-assets.mjs')], {
+        cwd: fixture, env: { ...process.env, SITE_PREVIOUS_URL: `http://127.0.0.1:${upstream.address().port}/` } });
+      if (scenario === 'unsafe-path' || scenario === 'corrupted-asset') {
+        await assert.rejects(execute(), scenario === 'unsafe-path' ? /Invalid previous asset path/ : /Fingerprint mismatch/);
+      } else {
+        await execute();
+        const result = JSON.parse(await readFile(path.join(fixture, 'dist/version.json')));
+        if (scenario === 'retain') {
+          assert.equal(result.previousReleases.length, 5);
+          assert.equal(await readFile(path.join(fixture, 'dist', asset), 'utf8'), code);
+          assert.equal(result.version, release.version);
+        } else assert.equal(result.previousReleases, undefined);
+      }
+    } finally {
+      await new Promise(resolve => upstream.close(resolve));
+      await rm(fixture, { recursive: true, force: true });
+    }
+  });
+}
+
+test('content edits automatically change the release and affected code fingerprint', async () => {
+  const fixture = await mkdtemp(path.join(tmpdir(), 'arcarolab-build-'));
+  try {
+    for (const dir of ['scripts', 'css', 'js', 'img', 'pdf']) await mkdir(path.join(fixture, dir));
+    await writeFile(path.join(fixture, 'scripts/build.mjs'), await readFile('scripts/build.mjs'));
+    await writeFile(path.join(fixture, 'CNAME'), 'www.arcarolab.org');
+    await writeFile(path.join(fixture, 'index.html'), '<meta name="site-version" content="development"><script src="js/data.js"></script>');
+    await writeFile(path.join(fixture, 'js/data.js'), 'const papers = ["old"];');
+    const build = () => execFileSync(process.execPath, ['scripts/build.mjs'], { cwd: fixture, stdio: 'pipe' });
+    build();
+    const first = JSON.parse(await readFile(path.join(fixture, 'dist/version.json')));
+    await writeFile(path.join(fixture, 'js/data.js'), 'const papers = ["new"];');
+    build();
+    const second = JSON.parse(await readFile(path.join(fixture, 'dist/version.json')));
+    assert.notEqual(first.version, second.version);
+    assert.notEqual(first.assets['js/data.js'], second.assets['js/data.js']);
+    assert((await readFile(path.join(fixture, 'dist/index.html'), 'utf8')).includes(second.assets['js/data.js']));
+  } finally { await rm(fixture, { recursive: true, force: true }); }
+});
+
+
+test('attendance recovers from a stalled network request', async () => {
+  const ctx = await context(); const page = await ctx.newPage();
+  let held;
+  await page.route('https://psyc1230.arcarolab.org/**', route => {
+    if (route.request().url().endsWith('/submit')) { held = route; return; }
+    return route.fulfill({ json: {} });
+  });
+  await page.clock.install();
+  await page.goto(origin + '/attendance.html?token=test-token');
+  await page.locator('#name').fill('Example Student');
+  await page.locator('#email').fill('student@upenn.edu');
+  await page.locator('#submitButton').click();
+  await page.clock.fastForward(16000);
+  await page.waitForFunction(() => document.getElementById('status').textContent.includes('timed out'));
+  assert.equal(await page.locator('#submitButton').isEnabled(), true);
+  await held?.abort().catch(() => {});
+  await ctx.close();
+});

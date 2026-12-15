@@ -11,32 +11,23 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet"/>
   <link rel="stylesheet" href="css/style.css"/>
   <!-- Avoid theme flash -->
-  <script>
-    (function(){var k='arcarolab-theme',s=localStorage.getItem(k),t=s||(window.matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);})();
-  </script>
-  <!-- Retro mode persistence: apply immediately to prevent flash -->
-  <script>
-    if (localStorage.getItem('retro_mode')) {
-      document.documentElement.classList.add('retro-pending');
-      var _rl = document.createElement('link');
-      _rl.rel = 'stylesheet';
-      _rl.href = 'https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap';
-      document.head.appendChild(_rl);
-    }
-  </script>
+  <script src="js/init.js"></script>
+  <meta name="site-version" content="development"/>
+  <script src="js/updates.js" defer></script>
 </head>
 <body data-page="home">
 
   <!-- Preloader — two images alternate with rotate+flicker, matching arcarolab.org -->
-  <div id="preloader">
+  <div id="preloader" aria-hidden="true">
     <img src="img/core-img/background0.png" alt="" class="loading-image" id="preloader-img1"/>
     <img src="img/core-img/background1.png" alt="" class="loading-image" id="preloader-img2"/>
   </div>
 
   <!-- Toolbar injected by JS -->
+  <a class="skip-link" href="#main-content">Skip to content</a>
   <div id="toolbar"></div>
 
-  <main>
+  <main id="main-content">
 
     <!-- ── HERO ──────────────────────────────────────────────────── -->
     <section class="hero" aria-label="Lab mission">
@@ -64,6 +55,7 @@
       <div class="carousel-header">
         <h2>Recent papers</h2>
         <div class="carousel-controls">
+          <button class="motion-toggle" id="carousel-pause" type="button" aria-pressed="false">Pause papers</button>
           <button class="carousel-btn" id="carousel-up"   aria-label="Up">↑</button>
           <button class="carousel-btn" id="carousel-down" aria-label="Down">↓</button>
           <button class="carousel-btn prev" id="carousel-prev" aria-label="Previous paper">&larr;</button>
@@ -83,8 +75,9 @@
     <section class="news-conte" aria-label="Lab news and affiliations">
       <div>
         <h2>Lab News</h2>
+        <button class="motion-toggle" id="news-pause" type="button" aria-pressed="false">Pause news</button>
         <!-- overflow:hidden container; JS animates scrollTop for continuous scroll -->
-        <div class="news-scroll" id="news-scroll">
+        <div class="news-scroll" id="news-scroll" tabindex="0" role="region" aria-label="Lab news">
           <div id="news-scroll-inner"></div>
         </div>
       </div>

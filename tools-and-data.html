@@ -14,30 +14,17 @@
     /* Preserve paragraph breaks written as \n\n in OPENSCIENCE_PROJECTS descriptions */
     .project-desc { white-space: pre-line; }
   </style>
-  <script>
-    (function(){
-      var k='arcarolab-theme';
-      var s=localStorage.getItem(k);
-      var t=s?s:(window.matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');
-      document.documentElement.setAttribute('data-theme',t);
-    })();
-  </script>
-  <!-- Retro mode persistence: apply immediately to prevent flash -->
-  <script>
-    if (localStorage.getItem('retro_mode')) {
-      document.documentElement.classList.add('retro-pending');
-      var _rl = document.createElement('link');
-      _rl.rel = 'stylesheet';
-      _rl.href = 'https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap';
-      document.head.appendChild(_rl);
-    }
-  </script>
+  <script src="js/init.js"></script>
+  <meta name="site-version" content="development"/>
+  <script src="js/updates.js" defer></script>
 </head>
 <body data-page="openscience" data-nav="Tools &amp; Data">
 
+  <a class="skip-link" href="#main-content">Skip to content</a>
   <div id="toolbar"></div>
 
-  <main>
+  <main id="main-content">
+    <h1 class="sr-only">Tools &amp; Data</h1>
     <div id="openscience-list">
       <!-- rendered by JS -->
     </div>

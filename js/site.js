@@ -5,7 +5,7 @@
 const THEME_KEY = 'arcarolab-theme';
 
 function getInitialTheme() {
-  const stored = localStorage.getItem(THEME_KEY);
+  const stored = readPreference(THEME_KEY);
   if (stored === 'dark' || stored === 'light') return stored;
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
@@ -34,11 +34,11 @@ function moonIcon() {
 
 // ── Logo: animated GIF on first page load per session, static PNG thereafter ──
 function getLogoSrc() {
-  if (sessionStorage.getItem('logo_shown')) {
-    return 'img/core-img/logo.png';
+  if (readPreference('logo_shown', 'session')) {
+    return assetUrl('img/core-img/logo.png');
   }
-  sessionStorage.setItem('logo_shown', '1');
-  return 'img/core-img/arcarolab_single.gif';
+  writePreference('logo_shown', '1', 'session');
+  return assetUrl('img/core-img/arcarolab_single.gif');
 }
 
 // ── Toolbar & Footer ─────────────────────────────────────────────────────
@@ -59,14 +59,14 @@ function renderToolbar(currentPage) {
 
   // Theme toggle sits AFTER nav-links, at the far right of nav-right
   return `
-    <nav id="toolbar" role="banner">
+    <nav id="toolbar" aria-label="Main navigation">
       <a href="index.html" class="logo">
         <img src="${getLogoSrc()}" alt="Arcaro Lab" height="49"/>
       </a>
       <div class="nav-right">
         <div class="nav-links" id="nav-links">${links}</div>
         <button class="theme-toggle" id="theme-toggle" aria-label="Switch theme">${moonIcon()}</button>
-        <button class="hamburger" id="hamburger" aria-label="Open menu" aria-expanded="false">
+        <button class="hamburger" id="hamburger" aria-label="Open menu" aria-expanded="false" aria-controls="nav-links">
           <span></span><span></span><span></span>
         </button>
       </div>
@@ -105,7 +105,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (e.target.closest('#theme-toggle')) {
       const cur = document.documentElement.getAttribute('data-theme') || 'light';
       const next = cur === 'dark' ? 'light' : 'dark';
-      localStorage.setItem(THEME_KEY, next);
+      writePreference(THEME_KEY, next);
       applyTheme(next);
     }
     if (e.target.closest('#hamburger')) {
@@ -114,9 +114,22 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!navLinks) return;
       const open = navLinks.classList.toggle('open');
       burger && burger.setAttribute('aria-expanded', String(open));
+      burger && burger.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
     }
     if (e.target.closest('.nav-links a')) {
       document.getElementById('nav-links')?.classList.remove('open');
+      document.getElementById('hamburger')?.setAttribute('aria-expanded', 'false');
+      document.getElementById('hamburger')?.setAttribute('aria-label', 'Open menu');
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && document.getElementById('nav-links')?.classList.contains('open')) {
+      document.getElementById('nav-links').classList.remove('open');
+      const burger = document.getElementById('hamburger');
+      burger.setAttribute('aria-expanded', 'false');
+      burger.setAttribute('aria-label', 'Open menu');
+      burger.focus();
     }
   });
 
@@ -131,8 +144,8 @@ document.addEventListener('DOMContentLoaded', () => {
   if (page === 'research')     initResearch();
 });
 
-// Preloader — fade out after page load
-window.addEventListener('load', () => {
+// The page is ready when its DOM is ready; slow third-party media must not block it.
+document.addEventListener('DOMContentLoaded', () => {
   const pre = document.getElementById('preloader');
   if (pre) {
     pre.classList.add('fade-out');
@@ -189,15 +202,25 @@ function renderNews() {
   const inner = document.getElementById('news-scroll-inner');
   if (!inner) return;
   const onePass = buildPass();
-  inner.innerHTML = onePass + onePass; // duplicate for seamless loop
+  inner.innerHTML = onePass + '<div aria-hidden="true" inert>' + onePass + '</div>';
+  let paused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const pauseButton = document.getElementById('news-pause');
+  function updatePause() {
+    pauseButton?.setAttribute('aria-pressed', String(paused));
+    if (pauseButton) pauseButton.textContent = paused ? 'Play news' : 'Pause news';
+  }
+  updatePause();
+  pauseButton?.addEventListener('click', () => { paused = !paused; updatePause(); });
 
   let pos = 0;
   const speed = 0.3;
 
   function scroll() {
-    if (pos >= inner.scrollHeight / 2) pos = 0;
-    pos += speed;
-    container.scrollTop = pos;
+    if (!paused && !document.hidden && !container.matches(':hover, :focus-within')) {
+      if (pos >= inner.scrollHeight / 2) pos = 0;
+      pos += speed;
+      container.scrollTop = pos;
+    } else { pos = container.scrollTop; }
     requestAnimationFrame(scroll);
   }
   scroll();
@@ -211,8 +234,9 @@ function initCarousel() {
   const nextBtn = document.getElementById('carousel-next');
   if (!track) return;
 
-  const papers = CAROUSEL_PAPERS;  // exact 9 papers from current site
+  const papers = CAROUSEL_PAPERS;  // recent papers
   const N = papers.length;
+  if (!N) return;
   const GAP = 28;
 
   // Triple for seamless infinite loop
@@ -255,30 +279,49 @@ function initCarousel() {
 
   let current = N;
   let locked = false;
+  let settleTimer;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let paused = reducedMotion;
+  const pauseButton = document.getElementById('carousel-pause');
+  function updatePause() {
+    pauseButton?.setAttribute('aria-pressed', String(paused));
+    if (pauseButton) pauseButton.textContent = paused ? 'Play papers' : 'Pause papers';
+  }
+  updatePause();
 
   function jumpTo(idx, animate) {
-    track.style.transition = animate ? 'transform 1.5s linear' : 'none';
+    track.style.transition = animate && !reducedMotion ? 'transform 1.5s linear' : 'none';
     track.style.transform = `translateX(-${idx * getCardWidth()}px)`;
     current = idx;
     updateDots(((idx % N) + N) % N);
   }
 
-  track.addEventListener('transitionend', (e) => {
-    if (e.propertyName !== 'transform') return;
+  function settle() {
+    clearTimeout(settleTimer);
     if (current >= 2 * N) jumpTo(current - N, false);
     else if (current < N) jumpTo(current + N, false);
     locked = false;
+  }
+  track.addEventListener('transitionend', (e) => {
+    if (e.target === track && e.propertyName === 'transform') settle();
   });
-
   function advance(delta) {
-    if (locked) return;
+    if (locked || delta === 0) return;
     locked = true;
     jumpTo(current + delta, true);
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(settle, reducedMotion ? 0 : 1600);
   }
-
   let autoTimer;
-  function stopAuto()  { clearTimeout(autoTimer); clearInterval(autoTimer); }
-  function startAuto() { autoTimer = setInterval(() => advance(1), 3000); }
+  function stopAuto() { clearTimeout(autoTimer); }
+  function startAuto(delay = 3000) {
+    stopAuto();
+    if (paused || document.hidden || section?.matches(':hover, :focus-within')) return;
+    autoTimer = setTimeout(() => { advance(1); startAuto(); }, delay);
+  }
+  pauseButton?.addEventListener('click', () => {
+    paused = !paused; updatePause(); startAuto();
+  });
 
   prevBtn?.addEventListener('click', () => { stopAuto(); advance(-1); startAuto(); });
   nextBtn?.addEventListener('click', () => { stopAuto(); advance(1);  startAuto(); });
@@ -304,8 +347,13 @@ function initCarousel() {
   let dragStartX = 0;
   let dragBaseOffset = 0;
 
+  let suppressClick = false;
+  track.addEventListener('click', (e) => {
+    if (suppressClick) { e.preventDefault(); suppressClick = false; }
+  }, true);
   track.addEventListener('mousedown', (e) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || locked) return;
+    suppressClick = false;
     isDragging = true;
     dragStartX = e.clientX;
     dragBaseOffset = current * getCardWidth();
@@ -327,10 +375,13 @@ function initCarousel() {
     track.style.cursor = 'grab';
     const dx = e.clientX - dragStartX;
     // Snap to the nearest card index from the current drag position
+    suppressClick = Math.abs(dx) > 8;
     const draggedOffset = dragBaseOffset - dx;
     const nearest = Math.round(draggedOffset / getCardWidth());
     locked = true;
     jumpTo(Math.max(0, Math.min(nearest, tripled.length - 1)), true);
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(settle, reducedMotion ? 0 : 1600);
     startAuto();
   });
 
@@ -351,13 +402,15 @@ function initCarousel() {
   section?.addEventListener('mouseenter', () => { if (!isDragging) stopAuto(); });
   section?.addEventListener('mouseleave', () => { if (!isDragging) startAuto(); });
 
+  section?.addEventListener('focusin', stopAuto);
+  section?.addEventListener('focusout', () => setTimeout(startAuto, 0));
+  document.addEventListener('visibilitychange', startAuto);
+  window.addEventListener('resize', () => { settle(); jumpTo(current, false); });
+
   // Init — two RAFs so offsetWidth is computed before first jumpTo
   requestAnimationFrame(() => requestAnimationFrame(() => {
     jumpTo(N, false);
-    setTimeout(() => {
-      advance(1);
-      autoTimer = setInterval(() => advance(1), 3000);
-    }, 1000);
+    startAuto(1000);
   }));
 }
 
@@ -470,9 +523,11 @@ function renderPubConf(activeTab) {
 
 function switchTab(tab) {
   // Toggle active state on buttons
-  document.querySelectorAll('.pub-tab-btn').forEach(b =>
-    b.classList.toggle('active', b.dataset.tab === tab)
-  );
+  document.querySelectorAll('.pub-tab-btn').forEach(b => {
+    const selected = b.dataset.tab === tab;
+    b.classList.toggle('active', selected);
+    b.setAttribute('aria-pressed', String(selected));
+  });
   // Show/hide panels
   const pubPanel  = document.getElementById('tab-publications');
   const confPanel = document.getElementById('tab-conferences');
@@ -523,7 +578,7 @@ function initSpecies() {
     const reverse = i % 2 === 1;
 
     const onerror = sp.imgFallback
-      ? "this.src='" + sp.imgFallback + "'"
+      ? "this.onerror=null;this.src='" + sp.imgFallback + "'"
       : "this.closest('.species-img-wrap').style.display='none'";
 
     const imgSrc = sp.detailImg || sp.img;
@@ -612,7 +667,7 @@ function initResearch() {
 
 // ── Utilities ────────────────────────────────────────────────────────────
 function escHtml(str) {
-  if (!str) return '';
+  if (str == null) return '';
   return String(str)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -674,6 +729,7 @@ function escHtml(str) {
         osc.start(t); osc.stop(t + dur);
         t += dur;
       });
+      setTimeout(() => ctx.close().catch(() => {}), (t - ctx.currentTime + 0.1) * 1000);
     } catch (e) {}
   }
 
@@ -694,7 +750,7 @@ function escHtml(str) {
 
   function enterRetro() {
     loadRetroFont();
-    localStorage.setItem('retro_mode', '1');
+    writePreference('retro_mode', '1');
     chiptune(JINGLE_ON);
 
     const numPubs = PUBLICATIONS.length + PREPRINTS.length;
@@ -723,6 +779,8 @@ function escHtml(str) {
     document.body.appendChild(boot);
 
     function dismiss() {
+      document.removeEventListener('keydown', dismiss);
+      boot.removeEventListener('click', dismiss);
       boot.style.opacity = '0';
       setTimeout(() => {
         boot.remove();
@@ -741,9 +799,10 @@ function escHtml(str) {
   function exitRetro() {
     chiptune(JINGLE_OFF);
     document.body.classList.remove('retro-mode');
+    document.documentElement.classList.remove('retro-pending');
     restoreImages();
     restoreEightBit();
-    localStorage.removeItem('retro_mode');
+    removePreference('retro_mode');
   }
 
   // ── 8-bit image swap — use hand-made *_8bit variants where they exist ─────
@@ -766,6 +825,7 @@ function escHtml(str) {
     if (/_8bit$/.test(pathNoExt)) return null; // already 8-bit
     const base = pathNoExt.split('/').pop();
     if (!EIGHTBIT_BASENAMES.includes(base)) return null;
+    if (base === 'rainbowbrain') return assetUrl('img/people-img/rainbowbrain_8bit.png');
     return pathNoExt + '_8bit' + ext + tail;
   }
 
@@ -867,7 +927,7 @@ function escHtml(str) {
   }
 
   // ── Persist retro mode across page navigation ────────────────────────────
-  if (localStorage.getItem('retro_mode')) {
+  if (readPreference('retro_mode')) {
     loadRetroFont();
     document.addEventListener('DOMContentLoaded', () => {
       document.body.classList.add('retro-mode');

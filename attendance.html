@@ -237,6 +237,8 @@
       }
     }
   </style>
+  <meta name="site-version" content="development"/>
+  <script src="js/updates.js" defer></script>
 </head>
 <body>
   <main class="wrapper">
@@ -291,8 +293,8 @@
         </div>
       </form>
 
-      <div id="status" class="status"></div>
-      <div id="confirmation" class="confirmation">Attendance submitted.</div>
+      <div id="status" class="status" role="alert"></div>
+      <div id="confirmation" class="confirmation" role="status">Attendance submitted.</div>
       <div class="footer-note" id="footerNote">You only need to submit once.</div>
     </section>
   </main>
@@ -302,7 +304,7 @@
 
     function isValidPennEmail(email) {
       const value = String(email || "").trim().toLowerCase();
-      return value.endsWith("@upenn.edu") || value.endsWith(".upenn.edu");
+      return /^[^\s@]+@(?:[a-z0-9-]+\.)*upenn\.edu$/.test(value);
     }
 
     async function logPageView(token) {
@@ -361,6 +363,16 @@
 
       clearStatus();
 
+      if (!token) {
+        showError("Attendance must be accessed through the class QR code or attendance link.");
+        return;
+      }
+
+      if (!document.getElementById("name").value.trim()) {
+        showError("Please enter your name.");
+        return;
+      }
+
       if (!form.reportValidity()) {
         return;
       }
@@ -376,17 +388,22 @@
       submitButton.disabled = true;
       submitButton.textContent = "Submitting...";
 
+      const controller = new AbortController();
+      const requestTimeout = setTimeout(() => controller.abort(), 15000);
       try {
         const formData = new FormData(form);
+        formData.set("email", emailValue.trim().toLowerCase());
+        formData.set("name", document.getElementById("name").value.trim());
 
         const response = await fetch(WORKER_SUBMIT_URL, {
           method: "POST",
           body: formData,
-          credentials: "include"
+          credentials: "include",
+          signal: controller.signal
         });
 
         const contentType = response.headers.get("content-type") || "";
-        let message = "Attendance submitted.";
+        let message = response.ok ? "Attendance submitted." : "Submission failed. Please try again.";
 
         if (contentType.includes("application/json")) {
           const data = await response.json();
@@ -411,10 +428,14 @@
         confirmationBox.style.display = "block";
       } catch (error) {
         console.error(error);
-        showError("Submit failed. " + error.message);
+        showError("Submit failed. " + (error.name === "AbortError"
+          ? "The request timed out. Check your connection and try again."
+          : error.message));
         submitButton.disabled = false;
         submitButton.textContent = "Submit Attendance";
         isSubmitting = false;
+      } finally {
+        clearTimeout(requestTimeout);
       }
     });
   </script>

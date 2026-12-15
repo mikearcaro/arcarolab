@@ -1,8 +1,8 @@
 /* data.js — all page content for arcarolab.org */
 'use strict';
 
-const IMG = 'https://www.arcarolab.org/img/research-img/';
-const PEOPLE_IMG = 'https://www.arcarolab.org/img/people-img/';
+const IMG = 'img/research-img/';
+const PEOPLE_IMG = 'img/people-img/';
 
 const PREPRINTS = [
  /* { author: 'Najafian S, Berezovskii VK, Arcaro MJ, Livingstone MS', title: 'Interocular anti-correlation induces eye-specific domains throughout the macaque visual hierarchy', venue: 'bioRxiv', href: '' },*/
@@ -139,7 +139,7 @@ const PI = {
   links: [
     { label: 'Bluesky', href: 'https://bsky.app/profile/mikearcaro.bsky.social' },
     { label: 'Scholar', href: 'https://scholar.google.com/citations?user=07tNFdgAAAAJ&hl=en' },
-    { label: 'CV',      href: 'https://www.arcarolab.org/pdf/Arcaro_CV_current.pdf' },
+    { label: 'CV',      href: 'pdf/Arcaro_CV_current.pdf' },
     { label: 'Email',   href: 'mailto:arcaro@sas.upenn.edu' },
   ],
 };
@@ -147,9 +147,9 @@ const PI = {
 const LAB_MEMBERS = [
   PI,
   { name: 'Xingyu Liu',           role: 'Postdoctoral Researcher', img: PEOPLE_IMG + 'xingyu.jpg',      links: [{ label: 'Scholar', href: 'https://scholar.google.com/citations?user=gz-estEAAAAJ&hl=en' }] },
-  { name: 'Diana King',           role: 'Graduate Student',        img: PEOPLE_IMG + 'DianaKing.jpg',    links: [{ label: 'CV', href: 'https://www.arcarolab.org/pdf/labfiles/Diana_CV.pdf' }] },
+  { name: 'Diana King',           role: 'Graduate Student',        img: PEOPLE_IMG + 'DianaKing.jpg',    links: [{ label: 'CV', href: 'pdf/labfiles/Diana_CV.pdf' }] },
   { name: 'Emily Meyer',          role: 'Graduate Student',        img: PEOPLE_IMG + 'MeyerE.jpg',       links: [{ label: 'Bluesky', href: 'https://bsky.app/profile/emilymeyer.bsky.social' }] },
-  { name: 'Monami Nishio',        role: 'Graduate Student',        note: 'co-advised with Dr. Allyson Mackey', img: PEOPLE_IMG + 'Monami.jpg', links: [{ label: 'CV', href: 'https://www.arcarolab.org/pdf/labfiles/20250828CV_MonamiNishio.pdf' }] },
+  { name: 'Monami Nishio',        role: 'Graduate Student',        note: 'co-advised with Dr. Allyson Mackey', img: PEOPLE_IMG + 'Monami.jpg', links: [{ label: 'CV', href: 'pdf/labfiles/20250828CV_MonamiNishio.pdf' }] },
   { name: 'Reyansh Sathishkumar', role: 'Graduate Student',        img: PEOPLE_IMG + 'Reyansh.jpg',      links: [] },
   { name: 'Camila Romero',       role: 'Graduate Student',                        img: PEOPLE_IMG + 'Romero_Camila.jpeg', links: [] },
 ];
@@ -198,7 +198,7 @@ const RESEARCH_THEMES = [
       { author: 'Scott LS & Arcaro MJ', year: 2023, title: 'A domain-relevant framework for the development of face processing',                                       journal: 'Nature Reviews Psychology',  href: 'https://www.nature.com/articles/s44159-023-00152-5' },
       { author: 'Arcaro MJ, Schade PF*, Vincent JL, Ponce CR, Livingstone MS',     year: 2017, title: 'Seeing faces is necessary for face-domain formation',                                                       journal: 'Nature Neuroscience',        href: 'https://www.nature.com/articles/nn.4635' },
     ],
-    media: { kind: 'video', src: 'https://www.arcarolab.org/img/research-img/BrainMaps.mp4', poster: IMG + 'neonate_viscortex.jpg', caption: 'Emergence of cortical maps across development.' },
+    media: { kind: 'video', src: 'img/research-img/BrainMaps.mp4', poster: IMG + 'neonate_viscortex.jpg', caption: 'Emergence of cortical maps across development.' },
   },
   {
     n: '03', id: 'evolution', title: 'Evolution',
@@ -404,3 +404,15 @@ const SPECIES = [
     ],
   },
 ];
+
+// Resolve all locally hosted media and documents against the current release.
+function versionContentAssets(value) {
+  if (!value || typeof value !== 'object') return;
+  for (const key of Object.keys(value)) {
+    if (typeof value[key] === 'string') value[key] = assetUrl(value[key]);
+    else versionContentAssets(value[key]);
+  }
+}
+[PREPRINTS, CAROUSEL_PAPERS, PUBLICATIONS, NEWS, LAB_MEMBERS, ALUMNI,
+ COLLABORATORS, RESEARCH_THEMES, OPENSCIENCE_PROJECTS, PRESENTATIONS, SPECIES]
+  .forEach(versionContentAssets);

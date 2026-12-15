@@ -10,25 +10,16 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet"/>
   <link rel="stylesheet" href="css/style.css"/>
-  <script>
-    (function(){var k='arcarolab-theme',s=localStorage.getItem(k),t=s||(window.matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);})();
-  </script>
-  <!-- Retro mode persistence: apply immediately to prevent flash -->
-  <script>
-    if (localStorage.getItem('retro_mode')) {
-      document.documentElement.classList.add('retro-pending');
-      var _rl = document.createElement('link');
-      _rl.rel = 'stylesheet';
-      _rl.href = 'https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap';
-      document.head.appendChild(_rl);
-    }
-  </script>
+  <script src="js/init.js"></script>
+  <meta name="site-version" content="development"/>
+  <script src="js/updates.js" defer></script>
 </head>
 <body data-page="research" data-nav="Research">
 
+  <a class="skip-link" href="#main-content">Skip to content</a>
   <div id="toolbar"></div>
 
-  <main>
+  <main id="main-content">
     <header class="research-header">
       <h1>The visual brain across ontogeny and phylogeny.</h1>
       <p>

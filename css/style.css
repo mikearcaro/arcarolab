@@ -761,7 +761,7 @@ body[data-page="research"] .research-header > * {
 
 /* ── People Page ─────────────────────────────────────────────────────── */
 .people-header { padding: 72px var(--px) 64px; }
-.people-header h2 {
+.people-header h1 {
   font-size: 36px;
   font-weight: 500;
   letter-spacing: -1px;
@@ -1268,7 +1268,7 @@ body.retro-mode .pub-row-author { font-size: 8px !important; color: #3a5a3a !imp
 body.retro-mode .research-media-caption { font-size: 7px !important; color: #3a5a3a !important; }
 
 /* ── People page ── */
-body.retro-mode .people-header h2 { font-size: 16px !important; color: #00ff88 !important; }
+body.retro-mode .people-header h1 { font-size: 16px !important; color: #00ff88 !important; }
 body.retro-mode .person-name { font-size: 11px !important; color: #d4e8d4 !important; }
 body.retro-mode .person-role { font-size: 9px !important; color: #7ab87a !important; }
 body.retro-mode .person-note { font-size: 8px !important; color: #3a5a3a !important; }
@@ -1526,3 +1526,16 @@ body.retro-mode .species-media .species-img-wrap { border-color: #00aa55 !import
 body.retro-mode .species-page-title { font-size: 18px !important; color: #ffdd00 !important; letter-spacing: 0 !important; }
 
 
+
+/* Keyboard access and motion controls. */
+.sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+.skip-link { position:fixed; top:-100px; left:16px; z-index:100001; padding:12px; background:var(--bg); color:var(--ink); }
+.skip-link:focus { top:16px; }
+:focus-visible { outline:3px solid var(--red); outline-offset:4px; }
+.motion-toggle { border:1px solid var(--ruleS); border-radius:4px; padding:6px 10px; background:var(--bg); color:var(--ink); cursor:pointer; font-family:inherit; font-size:12px; line-height:1.5; }
+.carousel-controls { flex-wrap:wrap; }
+.news-scroll { overflow-y:auto; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior:auto; }
+  *, *::before, *::after { animation:none !important; transition:none !important; }
+}
