@@ -383,7 +383,9 @@ const publicPages = pages.filter(name => name !== 'attendance');
 for (const width of [390, 1440]) for (const name of publicPages) {
   test(`${name}: navigation and substantive content work without JavaScript at ${width}px`, async () => {
     const { page, ctx } = await pageFor(name, { javaScriptEnabled: false, viewport: { width, height: 900 } });
-    for (const link of await page.locator('#nav-links a').all()) assert(await link.isVisible());
+    // WebKit can finish parsing before the external stylesheet has finished loading.
+    await page.waitForLoadState('load');
+    for (const link of await page.locator('#nav-links a').all()) await link.waitFor({ state: 'visible' });
     assert.equal(await page.locator('#nav-links a').count(), 5);
     assert((await page.locator('main').innerText()).length > 100);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
