@@ -1,4 +1,4 @@
-// Preserve recently published fingerprints so cached HTML can still boot.
+// Preserve recent code and generated images so cached HTML remains complete.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
@@ -18,13 +18,13 @@ if (response.status === 404) {
   const required = [...new Set(releases.flatMap(r => r.assets))];
   const active = new Set(Object.values(current.assets));
   for (const name of required) {
-    const match = /^(?:js|css)\/[a-z-]+\.([a-f0-9]{16})\.(?:js|css)$/.exec(name);
+    const match = /^(?:(?:js|css)[/][a-z-]+[.]([a-f0-9]{16})[.](?:js|css)|img[/]optimized[/]([a-f0-9]{16})-[0-9]+[.]webp)$/.exec(name);
     if (!match) throw new Error(`Invalid previous asset path: ${name}`);
     if (active.has(name)) continue;
     const asset = await fetch(new URL(name, base), { signal: AbortSignal.timeout(15000) });
     if (!asset.ok) throw new Error(`Could not retain ${name}: HTTP ${asset.status}`);
     const data = Buffer.from(await asset.arrayBuffer());
-    if (createHash('sha256').update(data).digest('hex').slice(0, 16) !== match[1]) throw new Error(`Fingerprint mismatch: ${name}`);
+    if (createHash('sha256').update(data).digest('hex').slice(0, 16) !== (match[1] || match[2])) throw new Error(`Fingerprint mismatch: ${name}`);
     await mkdir(path.dirname('dist/' + name), { recursive: true });
     await writeFile('dist/' + name, data);
   }

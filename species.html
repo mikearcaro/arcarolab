@@ -34,8 +34,9 @@
       </div>
 
       <div class="species-tree-col">
-        <svg width="100%" viewBox="0 0 460 710" role="img" style="color:var(--ink)">
-          <title>Phylogenetic tree of lab species</title>
+        <svg width="100%" viewBox="0 0 460 710" role="group" aria-labelledby="species-tree-title" aria-describedby="species-tree-description" style="color:var(--ink)">
+          <title id="species-tree-title">Phylogenetic tree of lab species</title>
+          <desc id="species-tree-description">Select a lab species to jump to its research section.</desc>
 
           <style>
             .species-tree-link { cursor: pointer; }
@@ -105,15 +106,15 @@
           <circle cx="178" cy="553" r="5" fill="#E24B4A"/>
 
           <!-- Photos r=28; linked to detail sections below -->
-          <a href="#treeshrew" class="species-tree-link" aria-label="Jump to Tree shrew section">
+          <a href="#treeshrew" class="species-tree-link" tabindex="0" aria-label="Jump to Tree shrew section">
             <image href="img/species-img/treeshrew.png" x="196" y="142" width="56" height="56" clip-path="url(#cp-ts)" preserveAspectRatio="xMidYMid slice"/>
             <circle cx="224" cy="170" r="28" fill="none" stroke="#D85A30" stroke-width="1.5"/>
           </a>
-          <a href="#macaque" class="species-tree-link" aria-label="Jump to Rhesus macaque section">
+          <a href="#macaque" class="species-tree-link" tabindex="0" aria-label="Jump to Rhesus macaque section">
             <image href="img/species-img/macaque.png"   x="196" y="442" width="56" height="56" clip-path="url(#cp-mq)" preserveAspectRatio="xMidYMid slice"/>
             <circle cx="224" cy="470" r="28" fill="none" stroke="#16A34A" stroke-width="1.5"/>
           </a>
-          <a href="#human" class="species-tree-link" aria-label="Jump to Human section">
+          <a href="#human" class="species-tree-link" tabindex="0" aria-label="Jump to Human section">
             <image href="img/species-img/human.png"     x="196" y="607" width="56" height="56" clip-path="url(#cp-hm)" preserveAspectRatio="xMidYMid slice"/>
             <circle cx="224" cy="635" r="28" fill="none" stroke="#16A34A" stroke-width="1.5"/>
           </a>
@@ -125,9 +126,9 @@
           <!-- Tree shrew -->
           <text x="258" y="158" style="font-size:14px;font-weight:500;fill:currentColor">Tree shrew</text>
           <text x="258" y="174" style="font-size:12px;font-style:italic;fill:currentColor">Tupaia belangeri</text>
-          <text x="258" y="190" style="font-size:12px;fill:#2563EB">+ Fast development</text>
-          <text x="258" y="206" style="font-size:12px;fill:#2563EB">+ Primate-adjacent, afoveate</text>
-          <text x="258" y="222" style="font-size:12px;fill:#b8112f">&#8722; Weaker human parallels</text>
+          <text x="258" y="190" style="font-size:12px;fill:var(--trait-positive)">+ Fast development</text>
+          <text x="258" y="206" style="font-size:12px;fill:var(--trait-positive)">+ Primate-adjacent, afoveate</text>
+          <text x="258" y="222" style="font-size:12px;fill:var(--trait-negative)">&#8722; Weaker human parallels</text>
 
           <!-- Flying lemur -->
           <text x="204" y="274" style="font-size:14px;font-weight:500;fill:currentColor">Cynocephalus volans</text>
@@ -140,16 +141,16 @@
           <!-- Macaque -->
           <text x="258" y="458" style="font-size:14px;font-weight:500;fill:currentColor">Rhesus macaque</text>
           <text x="258" y="474" style="font-size:12px;font-style:italic;fill:currentColor">Macaca mulatta</text>
-          <text x="258" y="490" style="font-size:12px;fill:#2563EB">+ Closest primate model</text>
-          <text x="258" y="506" style="font-size:12px;fill:#2563EB">+ Full methods, dev control</text>
-          <text x="258" y="522" style="font-size:12px;fill:#b8112f">&#8722; Slow development</text>
+          <text x="258" y="490" style="font-size:12px;fill:var(--trait-positive)">+ Closest primate model</text>
+          <text x="258" y="506" style="font-size:12px;fill:var(--trait-positive)">+ Full methods, dev control</text>
+          <text x="258" y="522" style="font-size:12px;fill:var(--trait-negative)">&#8722; Slow development</text>
 
           <!-- Human -->
           <text x="258" y="623" style="font-size:14px;font-weight:500;fill:currentColor">Human</text>
           <text x="258" y="639" style="font-size:12px;font-style:italic;fill:currentColor">Homo sapiens</text>
-          <text x="258" y="655" style="font-size:12px;fill:#2563EB">+ Strong translational model</text>
-          <text x="258" y="671" style="font-size:12px;fill:#2563EB">+ Lifespan &amp; clinical studies</text>
-          <text x="258" y="687" style="font-size:12px;fill:#b8112f">&#8722; Non-invasive methods only</text>
+          <text x="258" y="655" style="font-size:12px;fill:var(--trait-positive)">+ Strong translational model</text>
+          <text x="258" y="671" style="font-size:12px;fill:var(--trait-positive)">+ Lifespan &amp; clinical studies</text>
+          <text x="258" y="687" style="font-size:12px;fill:var(--trait-negative)">&#8722; Non-invasive methods only</text>
         </svg>
       </div>
     </div>
@@ -163,6 +164,7 @@
 
   <div id="footer-placeholder"></div>
   <script src="js/data.js"></script>
+  <script src="js/render.js"></script>
   <script src="js/site.js"></script>
 </body>
 </html>

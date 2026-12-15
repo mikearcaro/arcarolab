@@ -34,53 +34,11 @@ function moonIcon() {
 
 // ── Logo: animated GIF on first page load per session, static PNG thereafter ──
 function getLogoSrc() {
-  if (readPreference('logo_shown', 'session')) {
+  if (readPreference('logo_shown', 'session') || matchMedia('(prefers-reduced-motion: reduce)').matches) {
     return assetUrl('img/core-img/logo.png');
   }
   writePreference('logo_shown', '1', 'session');
   return assetUrl('img/core-img/arcarolab_single.gif');
-}
-
-// ── Toolbar & Footer ─────────────────────────────────────────────────────
-function renderToolbar(currentPage) {
-  const nav = ['Research', 'Species', 'People', 'Publications', 'Tools & Data'];
-  const pages = {
-    'Research':     'research.html',
-    'People':       'people.html',
-    'Publications': 'publications.html',
-    'Species':      'species.html',
-    'Tools & Data': 'tools-and-data.html',
-  };
-  // Nav links (no toggle inside nav-links)
-  const links = nav.map(n => {
-    const isCurrent = currentPage === n;
-    return `<a href="${pages[n]}"${isCurrent ? ' class="current" aria-current="page"' : ''}>${n}</a>`;
-  }).join('');
-
-  // Theme toggle sits AFTER nav-links, at the far right of nav-right
-  return `
-    <nav id="toolbar" aria-label="Main navigation">
-      <a href="index.html" class="logo">
-        <img src="${getLogoSrc()}" alt="Arcaro Lab" height="49"/>
-      </a>
-      <div class="nav-right">
-        <div class="nav-links" id="nav-links">${links}</div>
-        <button class="theme-toggle" id="theme-toggle" aria-label="Switch theme">${moonIcon()}</button>
-        <button class="hamburger" id="hamburger" aria-label="Open menu" aria-expanded="false" aria-controls="nav-links">
-          <span></span><span></span><span></span>
-        </button>
-      </div>
-    </nav>`;
-}
-
-function renderFooter() {
-  return `
-    <footer>
-      <div class="footer-left">
-        <span class="footer-name">Arcaro Lab</span>
-        <span>&middot; University of Pennsylvania &middot; Department of Psychology</span>
-      </div>
-    </footer>`;
 }
 
 // ── Bootstrap ────────────────────────────────────────────────────────────
@@ -88,11 +46,21 @@ document.addEventListener('DOMContentLoaded', () => {
   const theme = getInitialTheme();
   document.documentElement.setAttribute('data-theme', theme);
 
-  // Inject toolbar
+  const prerendered = document.documentElement.hasAttribute('data-prerendered');
+  if (!prerendered) {
+    for (const [id, html] of Object.entries(pageContentHtml((document.body.dataset.page || '').toLowerCase()))) {
+      const element = document.getElementById(id);
+      if (element) element.innerHTML = html;
+    }
+  }
+
+  // Enhance the existing toolbar, or render it in local source previews.
   const toolbarEl = document.getElementById('toolbar');
   const currentPage = document.body.dataset.nav || document.body.dataset.page || '';
   if (toolbarEl) {
-    toolbarEl.outerHTML = renderToolbar(currentPage);
+    if (!prerendered) toolbarEl.outerHTML = renderToolbar(currentPage);
+    const logo = document.querySelector('#toolbar .logo img');
+    if (logo) logo.src = getLogoSrc();
     applyTheme(document.documentElement.getAttribute('data-theme') || theme);
   }
 
@@ -133,547 +101,109 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // Page-specific init
-  const page = (document.body.dataset.page || '').toLowerCase().replace(/\s+/g, '');
-  if (page === 'home')         initHome();
-  if (page === 'people')       initPeople();
-  if (page === 'publications') initPublications();
-  if (page === 'conferences')  initConferences();
-  if (page === 'openscience')  initOpenScience();
-  if (page === 'species')      initSpecies();
-  if (page === 'research')     initResearch();
+  const page = (document.body.dataset.page || '').toLowerCase();
+  if (page === 'home') { initNews(); initCarousel(); }
+  if (page === 'publications' || page === 'conferences') switchTab(page);
+  document.documentElement.classList.add('site-enhanced');
 });
 
-// The page is ready when its DOM is ready; slow third-party media must not block it.
-document.addEventListener('DOMContentLoaded', () => {
-  const pre = document.getElementById('preloader');
-  if (pre) {
-    pre.classList.add('fade-out');
-    setTimeout(() => pre.remove(), 700);
-  }
-});
-
-// ── HOMEPAGE ─────────────────────────────────────────────────────────────
-function initHome() {
-  renderNews();
-  initCarousel();
-}
-
-function renderNews() {
+function initNews() {
   const container = document.getElementById('news-scroll');
-  if (!container) return;
-
-  function transmissionLinesHtml() {
-    return `<div class="transmission-lines">
-      <div class="line line-100"></div>
-      <div class="line line-75"></div>
-      <div class="line line-56"></div>
-      <div class="line line-42"></div>
-      <div class="line line-32"></div>
-    </div>`;
-  }
-
-  // Build one loop-pass: Please stand by → news items → End of transmission + lines
-  function buildPass() {
-    const standbyHtml = `<div class="news-item news-standby">
-      <div class="news-body">Please stand by ...</div>
-    </div>`;
-
-    const itemsHtml = NEWS.map(n => {
-      const bodyHtml = n.link
-        ? `${escHtml(n.body)} <a href="${n.link}" target="_blank" rel="noopener noreferrer">Read &rarr;</a>`
-        : escHtml(n.body);
-      return `<div class="news-item">
-        <div class="news-date">${escHtml(n.date)}</div>
-        <div class="news-body">${bodyHtml}</div>
-      </div>`;
-    }).join('');
-
-    // End transmission: label + lines + large gap spacer before next loop
-    const endHtml = `<div class="news-item news-end-transmission">
-      <div class="news-transmission-label">End of transmission</div>
-      ${transmissionLinesHtml()}
-    </div>
-    <div class="news-gap-spacer"></div>`;
-
-    return standbyHtml + itemsHtml + endHtml;
-  }
-
   const inner = document.getElementById('news-scroll-inner');
-  if (!inner) return;
-  const onePass = buildPass();
-  inner.innerHTML = onePass + '<div aria-hidden="true" inert>' + onePass + '</div>';
-  let paused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const pauseButton = document.getElementById('news-pause');
-  function updatePause() {
-    pauseButton?.setAttribute('aria-pressed', String(paused));
-    if (pauseButton) pauseButton.textContent = paused ? 'Play news' : 'Pause news';
-  }
-  updatePause();
-  pauseButton?.addEventListener('click', () => { paused = !paused; updatePause(); });
-
-  let pos = 0;
-  const speed = 0.3;
-
-  function scroll() {
+  if (!container || !inner) return;
+  const clone = document.createElement('div');
+  clone.setAttribute('aria-hidden', 'true'); clone.inert = true;
+  clone.innerHTML = inner.innerHTML; inner.appendChild(clone);
+  let paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const button = document.getElementById('news-pause');
+  function update() { button.setAttribute('aria-pressed', String(paused)); button.textContent = paused ? 'Play news' : 'Pause news'; }
+  update(); button.addEventListener('click', () => { paused = !paused; update(); });
+  let last = 0, position = container.scrollTop;
+  function frame(time) {
+    const elapsed = Math.min(50, time - (last || time)); last = time;
     if (!paused && !document.hidden && !container.matches(':hover, :focus-within')) {
-      if (pos >= inner.scrollHeight / 2) pos = 0;
-      pos += speed;
-      container.scrollTop = pos;
-    } else { pos = container.scrollTop; }
-    requestAnimationFrame(scroll);
+      if (position >= inner.scrollHeight / 2) position = 0;
+      position += elapsed * 0.018;
+      container.scrollTop = position;
+    } else position = container.scrollTop;
+    requestAnimationFrame(frame);
   }
-  scroll();
+  requestAnimationFrame(frame);
 }
 
-// ── CAROUSEL ─────────────────────────────────────────────────────────────
+// Native scrolling keeps touch, keyboard focus and no-JavaScript content working.
 function initCarousel() {
-  const track   = document.getElementById('carousel-track');
-  const dotsEl  = document.getElementById('carousel-dots');
-  const prevBtn = document.getElementById('carousel-prev');
-  const nextBtn = document.getElementById('carousel-next');
-  if (!track) return;
-
-  const papers = CAROUSEL_PAPERS;  // recent papers
-  const N = papers.length;
-  if (!N) return;
-  const GAP = 28;
-
-  // Triple for seamless infinite loop
-  const tripled = [...papers, ...papers, ...papers];
-
-  function cardHtml(p) {
-    const titleHtml = p.href
-      ? `<a href="${p.href}" target="_blank" rel="noopener noreferrer" class="carousel-title-link">${escHtml(p.title)}</a>`
-      : escHtml(p.title);
-    return `<div class="carousel-card">
-      <div class="carousel-card-img">
-        <img src="${p.img}" alt="" loading="lazy" onerror="this.parentElement.classList.add('no-img');this.remove()"/>
-      </div>
-      <div class="carousel-meta">
-        <span class="carousel-year">${p.year}</span>
-        <span class="carousel-journal">${escHtml(p.journal)}</span>
-      </div>
-      <div class="carousel-title">${titleHtml}</div>
-      <div class="carousel-author">${escHtml(p.author)}</div>
-    </div>`;
+  const viewport = document.querySelector('.carousel-viewport');
+  const track = document.getElementById('carousel-track');
+  const section = track?.closest('.carousel-section');
+  if (!viewport || !track || !section) return;
+  const cards = [...track.children];
+  const dots = document.getElementById('carousel-dots');
+  dots.innerHTML = cards.map((_, i) => `<button class="dot${i === 0 ? ' active' : ''}" type="button" data-i="${i}" aria-label="Show paper ${i + 1} of ${cards.length}"${i === 0 ? ' aria-current="true"' : ''}></button>`).join('');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let paused = reduced.matches, timer, dragging, suppressClick = false;
+  const pause = document.getElementById('carousel-pause');
+  function step() { return cards[0].getBoundingClientRect().width + parseFloat(getComputedStyle(track).gap); }
+  function current() { return Math.round(viewport.scrollLeft / step()); }
+  function updateDots() {
+    [...dots.children].forEach((dot, i) => { const active = i === current(); dot.classList.toggle('active', active); if (active) dot.setAttribute('aria-current', 'true'); else dot.removeAttribute('aria-current'); });
   }
-
-  track.innerHTML = tripled.map(p => cardHtml(p)).join('');
-
-  if (dotsEl) {
-    dotsEl.innerHTML = papers.map((_, i) =>
-      `<span class="dot${i === 0 ? ' active' : ''}" data-i="${i}"></span>`
-    ).join('');
+  function go(index) {
+    const max = viewport.scrollWidth - viewport.clientWidth;
+    viewport.scrollTo({ left: Math.min(max, Math.max(0, index * step())), behavior: reduced.matches ? 'instant' : 'smooth' });
   }
-
-  function updateDots(realIdx) {
-    dotsEl?.querySelectorAll('.dot').forEach((d, i) =>
-      d.classList.toggle('active', i === realIdx));
-  }
-
-  function getCardWidth() {
-    const card = track.querySelector('.carousel-card');
-    return card ? card.offsetWidth + GAP : 328;
-  }
-
-  let current = N;
-  let locked = false;
-  let settleTimer;
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let paused = reducedMotion;
-  const pauseButton = document.getElementById('carousel-pause');
-  function updatePause() {
-    pauseButton?.setAttribute('aria-pressed', String(paused));
-    if (pauseButton) pauseButton.textContent = paused ? 'Play papers' : 'Pause papers';
-  }
-  updatePause();
-
-  function jumpTo(idx, animate) {
-    track.style.transition = animate && !reducedMotion ? 'transform 1.5s linear' : 'none';
-    track.style.transform = `translateX(-${idx * getCardWidth()}px)`;
-    current = idx;
-    updateDots(((idx % N) + N) % N);
-  }
-
-  function settle() {
-    clearTimeout(settleTimer);
-    if (current >= 2 * N) jumpTo(current - N, false);
-    else if (current < N) jumpTo(current + N, false);
-    locked = false;
-  }
-  track.addEventListener('transitionend', (e) => {
-    if (e.target === track && e.propertyName === 'transform') settle();
-  });
   function advance(delta) {
-    if (locked || delta === 0) return;
-    locked = true;
-    jumpTo(current + delta, true);
-    clearTimeout(settleTimer);
-    settleTimer = setTimeout(settle, reducedMotion ? 0 : 1600);
+    const max = viewport.scrollWidth - viewport.clientWidth;
+    if (delta > 0 && viewport.scrollLeft >= max - 2) go(0);
+    else if (delta < 0 && viewport.scrollLeft <= 2) viewport.scrollTo({ left: max, behavior: reduced.matches ? 'instant' : 'smooth' });
+    else go(current() + delta);
   }
-  let autoTimer;
-  function stopAuto() { clearTimeout(autoTimer); }
-  function startAuto(delay = 3000) {
-    stopAuto();
-    if (paused || document.hidden || section?.matches(':hover, :focus-within')) return;
-    autoTimer = setTimeout(() => { advance(1); startAuto(); }, delay);
+  function stop() { clearTimeout(timer); }
+  function start() {
+    stop();
+    if (paused || document.hidden || section.matches(':hover, :focus-within') || dragging) return;
+    timer = setTimeout(() => { advance(1); start(); }, 5000);
   }
-  pauseButton?.addEventListener('click', () => {
-    paused = !paused; updatePause(); startAuto();
+  function updatePause() { pause.setAttribute('aria-pressed', String(paused)); pause.textContent = paused ? 'Play papers' : 'Pause papers'; }
+  updatePause();
+  pause.addEventListener('click', () => { paused = !paused; updatePause(); start(); });
+  reduced.addEventListener('change', () => { paused = reduced.matches; updatePause(); start(); });
+  document.getElementById('carousel-prev').addEventListener('click', () => { advance(-1); start(); });
+  document.getElementById('carousel-next').addEventListener('click', () => { advance(1); start(); });
+  dots.addEventListener('click', event => { const dot = event.target.closest('.dot'); if (dot) { go(Number(dot.dataset.i)); start(); } });
+  viewport.addEventListener('scroll', updateDots, { passive: true });
+  viewport.addEventListener('keydown', event => { if (event.target === viewport && ['ArrowLeft', 'ArrowRight'].includes(event.key)) { event.preventDefault(); advance(event.key === 'ArrowRight' ? 1 : -1); } });
+  viewport.addEventListener('pointerdown', event => {
+    if (event.pointerType !== 'mouse' || event.button !== 0) return;
+    dragging = { x: event.clientX, scroll: viewport.scrollLeft }; suppressClick = false; stop();
   });
-
-  prevBtn?.addEventListener('click', () => { stopAuto(); advance(-1); startAuto(); });
-  nextBtn?.addEventListener('click', () => { stopAuto(); advance(1);  startAuto(); });
-
-  // Brief invert flash on every button click (visual feedback the click registered)
-  document.querySelectorAll('#carousel-up, #carousel-down, #carousel-prev, #carousel-next')
-    .forEach(btn => btn.addEventListener('click', () => {
-      btn.classList.add('btn-clicked');
-      setTimeout(() => btn.classList.remove('btn-clicked'), 200);
-    }));
-
-  dotsEl?.addEventListener('click', (e) => {
-    const dot = e.target.closest('.dot');
-    if (!dot) return;
-    const target = Number(dot.dataset.i);
-    const realCurrent = ((current % N) + N) % N;
-    stopAuto(); advance(target - realCurrent); startAuto();
+  window.addEventListener('pointermove', event => {
+    if (!dragging) return;
+    const dx = event.clientX - dragging.x;
+    if (Math.abs(dx) > 8) { suppressClick = true; viewport.scrollLeft = dragging.scroll - dx; }
   });
-
-  // ── Click-and-drag (mouse) — matches OWL Carousel behaviour
-  track.style.cursor = 'grab';
-  let isDragging = false;
-  let dragStartX = 0;
-  let dragBaseOffset = 0;
-
-  let suppressClick = false;
-  track.addEventListener('click', (e) => {
-    if (suppressClick) { e.preventDefault(); suppressClick = false; }
-  }, true);
-  track.addEventListener('mousedown', (e) => {
-    if (e.button !== 0 || locked) return;
-    suppressClick = false;
-    isDragging = true;
-    dragStartX = e.clientX;
-    dragBaseOffset = current * getCardWidth();
-    track.style.transition = 'none';
-    track.style.cursor = 'grabbing';
-    stopAuto();
-    e.preventDefault();
-  });
-
-  window.addEventListener('mousemove', (e) => {
-    if (!isDragging) return;
-    const dx = e.clientX - dragStartX;
-    track.style.transform = `translateX(-${dragBaseOffset - dx}px)`;
-  });
-
-  window.addEventListener('mouseup', (e) => {
-    if (!isDragging) return;
-    isDragging = false;
-    track.style.cursor = 'grab';
-    const dx = e.clientX - dragStartX;
-    // Snap to the nearest card index from the current drag position
-    suppressClick = Math.abs(dx) > 8;
-    const draggedOffset = dragBaseOffset - dx;
-    const nearest = Math.round(draggedOffset / getCardWidth());
-    locked = true;
-    jumpTo(Math.max(0, Math.min(nearest, tripled.length - 1)), true);
-    clearTimeout(settleTimer);
-    settleTimer = setTimeout(settle, reducedMotion ? 0 : 1600);
-    startAuto();
-  });
-
-  // ── Touch swipe
-  let touchStartX = 0;
-  track.addEventListener('touchstart', (e) => {
-    touchStartX = e.touches[0].clientX;
-    stopAuto();
-  }, { passive: true });
-  track.addEventListener('touchend', (e) => {
-    const dx = e.changedTouches[0].clientX - touchStartX;
-    if (Math.abs(dx) > 40) advance(dx < 0 ? 1 : -1);
-    startAuto();
-  }, { passive: true });
-
-  // Pause autoplay on hover (but not mid-drag)
-  const section = track.closest('.carousel-section');
-  section?.addEventListener('mouseenter', () => { if (!isDragging) stopAuto(); });
-  section?.addEventListener('mouseleave', () => { if (!isDragging) startAuto(); });
-
-  section?.addEventListener('focusin', stopAuto);
-  section?.addEventListener('focusout', () => setTimeout(startAuto, 0));
-  document.addEventListener('visibilitychange', startAuto);
-  window.addEventListener('resize', () => { settle(); jumpTo(current, false); });
-
-  // Init — two RAFs so offsetWidth is computed before first jumpTo
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    jumpTo(N, false);
-    startAuto(1000);
-  }));
-}
-
-// ── PEOPLE PAGE ──────────────────────────────────────────────────────────
-function initPeople() {
-  const grid = document.getElementById('people-grid');
-  if (grid) grid.innerHTML = LAB_MEMBERS.map(personCardHtml).join('');
-
-  const alumniEl = document.getElementById('alumni-list');
-  if (alumniEl) {
-    alumniEl.innerHTML = ALUMNI.map(a => `
-      <div class="list-row">
-        ${a.href
-          ? `<a href="${a.href}" target="_blank" rel="noopener">${escHtml(a.name)}</a>`
-          : `<span class="name">${escHtml(a.name)}</span>`}
-        <span class="detail">${escHtml(a.position || '')}</span>
-      </div>`).join('');
-  }
-
-  const collabEl = document.getElementById('collab-list');
-  if (collabEl) {
-    collabEl.innerHTML = COLLABORATORS.map(c => `
-      <div class="list-row">
-        <a href="${c.href}" target="_blank" rel="noopener">${escHtml(c.name)}</a>
-        <span class="detail">${escHtml(c.inst)}</span>
-      </div>`).join('');
-  }
-}
-
-function personCardHtml(p) {
-  const links = p.links.map(l =>
-    `<a class="person-link" href="${l.href}" target="_blank" rel="noopener noreferrer">${escHtml(l.label)}</a>`
-  ).join('');
-  return `<div class="person-card">
-    <div class="person-photo">
-      <img src="${p.img}" alt="${escHtml(p.name)}" loading="lazy"/>
-    </div>
-    <div class="person-name">${escHtml(p.name)}</div>
-    <div class="person-role">${escHtml(p.role)}${p.note ? `<div class="person-note">${escHtml(p.note)}</div>` : ''}</div>
-    ${links ? `<div class="person-links">${links}</div>` : ''}
-  </div>`;
-}
-
-// ── PUBLICATIONS / CONFERENCES (unified tab page) ───────────────────────
-function initPublications() {
-  renderPubConf('publications');
-}
-function initConferences() {
-  renderPubConf('conferences');
-}
-
-function groupByYear(pubs) {
-  const groups = {};
-  pubs.forEach(p => {
-    if (!groups[p.year]) groups[p.year] = [];
-    groups[p.year].push(p);
-  });
-  return Object.keys(groups).sort((a, b) => b.localeCompare(a)).map(year => ({ year, items: groups[year] }));
-}
-function renderPubConf(activeTab) {
-  // Render all content immediately (both panels)
-  const preprintsEl = document.getElementById('preprints-list');
-  if (preprintsEl) {
-    preprintsEl.innerHTML = PREPRINTS.map(p => {
-      const titleHtml = p.href
-        ? `<a href="${p.href}" target="_blank" rel="noopener noreferrer">${escHtml(p.title)}</a>`
-        : escHtml(p.title);
-      return `<li class="pub-entry">${escHtml(p.author)}. ${titleHtml}. <em>${escHtml(p.venue)}</em>.</li>`;
-    }).join('');
-  }
-
-  const grouped = groupByYear(PUBLICATIONS);
-  const pubsEl  = document.getElementById('publications-list');
-  if (pubsEl) {
-    pubsEl.innerHTML = grouped.map(g => `
-      <div class="pub-group">
-        <div class="pub-year">${g.year}</div>
-        <ul class="pub-list">
-          ${g.items.map(p => {
-            const titleHtml = p.href
-              ? `<a href="${p.href}" target="_blank" rel="noopener noreferrer">${escHtml(p.title)}</a>`
-              : escHtml(p.title);
-            return `<li class="pub-entry">${escHtml(p.author)}. (${p.year}). ${titleHtml}. <em>${escHtml(p.journal)}</em>.</li>`;
-          }).join('')}
-        </ul>
-      </div>`).join('');
-  }
-
-  const grouped2 = groupByYear(PRESENTATIONS);
-  const confEl   = document.getElementById('conferences-list');
-  if (confEl) {
-    confEl.innerHTML = grouped2.map(g => `
-      <div class="pub-group">
-        <div class="pub-year">${g.year}</div>
-        <ul class="pub-list">
-          ${g.items.map(p => `
-            <li class="conf-entry">
-              <span class="conf-entry-author">${escHtml(p.author)}</span>
-              (${escHtml(p.yearDisplay || p.year)}).
-              <span class="conf-entry-title">${escHtml(p.title)}</span>.
-              <em>${escHtml(p.venue)}</em>.
-            </li>`).join('')}
-        </ul>
-      </div>`).join('');
-  }
-
-  // Set initial active tab
-  switchTab(activeTab);
+  window.addEventListener('pointerup', () => { dragging = null; start(); });
+  window.addEventListener('pointercancel', () => { dragging = null; start(); });
+  viewport.addEventListener('click', event => { if (suppressClick) { event.preventDefault(); suppressClick = false; } }, true);
+  viewport.addEventListener('dragstart', event => event.preventDefault());
+  section.addEventListener('mouseenter', stop); section.addEventListener('mouseleave', start);
+  section.addEventListener('focusin', stop); section.addEventListener('focusout', () => setTimeout(start, 0));
+  document.addEventListener('visibilitychange', start);
+  window.addEventListener('resize', updateDots);
+  start();
 }
 
 function switchTab(tab) {
-  // Toggle active state on buttons
-  document.querySelectorAll('.pub-tab-btn').forEach(b => {
-    const selected = b.dataset.tab === tab;
-    b.classList.toggle('active', selected);
-    b.setAttribute('aria-pressed', String(selected));
+  document.querySelectorAll('.pub-tab-btn').forEach(button => {
+    const selected = button.dataset.tab === tab;
+    button.classList.toggle('active', selected); button.setAttribute('aria-pressed', String(selected));
   });
-  // Show/hide panels
-  const pubPanel  = document.getElementById('tab-publications');
-  const confPanel = document.getElementById('tab-conferences');
-  if (pubPanel)  pubPanel.style.display  = tab === 'publications' ? '' : 'none';
-  if (confPanel) confPanel.style.display = tab === 'conferences'  ? '' : 'none';
+  const publications = document.getElementById('tab-publications');
+  const conferences = document.getElementById('tab-conferences');
+  if (publications) publications.style.display = tab === 'publications' ? '' : 'none';
+  if (conferences) conferences.style.display = tab === 'conferences' ? '' : 'none';
 }
-
-// Single delegated listener — works regardless of when buttons are rendered
-// and avoids replaceState which throws on file:// protocol
-document.addEventListener('click', function(e) {
-  const btn = e.target.closest('.pub-tab-btn');
-  if (btn && btn.dataset.tab) switchTab(btn.dataset.tab);
-});
-
-
-// ── OPEN SCIENCE PAGE ────────────────────────────────────────────────────
-function initOpenScience() {
-  const el = document.getElementById('openscience-list');
-  if (!el) return;
-  el.innerHTML = OPENSCIENCE_PROJECTS.map((p, i) => {
-    const reverse = i % 2 === 1;
-    const mediaHtml = p.img
-      ? `<div class="project-media"><img src="${p.img}" alt="${escHtml(p.imgAlt || '')}" loading="lazy"/></div>`
-      : `<div class="project-placeholder">${escHtml(p.title)}</div>`;
-    const linksHtml = p.links.map(l =>
-      `<a class="project-link" href="${l.href}" target="_blank" rel="noopener noreferrer">${escHtml(l.label)} &rarr;</a>`
-    ).join('');
-    return `<div class="project-card${reverse ? ' reverse' : ''}" id="${p.id}">
-      <div class="project-grid">
-        <div>
-          <h2>${escHtml(p.title)}</h2>
-          <div class="project-tagline">${escHtml(p.tagline)}</div>
-          <p class="project-desc">${escHtml(p.description)}</p>
-          <div class="project-links">${linksHtml}</div>
-        </div>
-        <div>${mediaHtml}</div>
-      </div>
-    </div>`;
-  }).join('');
-}
-
-// ── SPECIES PAGE ─────────────────────────────────────────────────────────
-function initSpecies() {
-  const el = document.getElementById('species-list');
-  if (!el) return;
-
-  el.innerHTML = SPECIES.map((sp, i) => {
-    const reverse = i % 2 === 1;
-
-    const onerror = sp.imgFallback
-      ? "this.onerror=null;this.src='" + sp.imgFallback + "'"
-      : "this.closest('.species-img-wrap').style.display='none'";
-
-    const imgSrc = sp.detailImg || sp.img;
-    const mediaHtml = '<div class="species-img-wrap">'
-      + '<img src="' + imgSrc + '" alt="' + escHtml(sp.imgAlt) + '" loading="lazy" onerror="' + onerror + '"/>'
-      + '</div>';
-
-    const papersHtml = sp.papers.map(p => {
-      const titleHtml = p.href
-        ? '<a href="' + p.href + '" target="_blank" rel="noopener noreferrer">' + escHtml(p.title) + '</a>'
-        : escHtml(p.title);
-      return '<div class="pub-row">'
-        + '<div class="pub-row-meta"><span class="year">' + p.year + '</span>'
-        + '<span class="journal">' + escHtml(p.journal) + '</span></div>'
-        + '<div class="pub-row-title">' + titleHtml + '</div>'
-        + '<div class="pub-row-author">' + escHtml(p.author) + '</div>'
-        + '</div>';
-    }).join('');
-
-    return '<section class="species-section' + (reverse ? ' reverse' : '') + '" id="' + sp.id + '">'
-      + '<div class="species-grid">'
-      + '<div>'
-      + '<div class="species-label">' + String(i + 1).padStart(2, '0') + '</div>'
-      + '<h2 class="species-name">' + escHtml(sp.commonName) + '</h2>'
-      + '<div class="species-latin">' + escHtml(sp.latinName) + '</div>'
-      + '<p class="species-why">' + escHtml(sp.labWork) + '</p>'
-      + '<div class="research-pubs" style="margin-top:28px;">'
-      + '<div class="label" style="margin-bottom:14px;">Recent publications</div>'
-      + papersHtml
-      + '</div>'
-      + '</div>'
-      + '<div class="species-media">' + mediaHtml + '</div>'
-      + '</div>'
-      + '</section>';
-  }).join('');
-}
-
-// ── RESEARCH PAGE ────────────────────────────────────────────────────────
-// Removed: page eyebrow "Arcaro Lab · Research" and section numbers (01/02/03)
-function initResearch() {
-  const el = document.getElementById('research-themes');
-  if (!el) return;
-  el.innerHTML = RESEARCH_THEMES.map((th, i) => {
-    const reverse = i % 2 === 1;
-    const mediaHtml = th.media.kind === 'video'
-      ? `<div class="research-media-wrap video-wrap">
-           <video src="${th.media.src}" poster="${th.media.poster || ''}" muted autoplay loop playsinline></video>
-         </div>`
-      : `<div class="research-media-wrap">
-           <img src="${th.media.src}" alt="${escHtml(th.media.alt || '')}" loading="lazy"/>
-         </div>`;
-    const pubsHtml = th.pubs.map(p => {
-      const titleHtml = p.href
-        ? `<a href="${p.href}" target="_blank" rel="noopener noreferrer" class="pub-row-title-link">${escHtml(p.title)}</a>`
-        : escHtml(p.title);
-      return `
-      <div class="pub-row">
-        <div class="pub-row-meta">
-          <span class="year">${p.year}</span>
-          <span class="journal">${escHtml(p.journal)}</span>
-        </div>
-        <div class="pub-row-title">${titleHtml}</div>
-        <div class="pub-row-author">${escHtml(p.author)}</div>
-      </div>`;
-    }).join('');
-
-    return `<section class="research-section${reverse ? ' reverse' : ''}" id="${th.id}">
-      <div class="research-grid">
-        <div>
-          <h2>${escHtml(th.title)}</h2>
-          <div class="research-headline">${escHtml(th.headline)}</div>
-          <p class="research-body">${escHtml(th.body)}</p>
-          <div class="research-pubs">
-            <div class="label" style="margin-bottom:14px;">Recent publications</div>
-            ${pubsHtml}
-          </div>
-        </div>
-        <div class="research-media">
-          ${mediaHtml}
-          <div class="research-media-caption">${escHtml(th.media.caption)}</div>
-        </div>
-      </div>
-    </section>`;
-  }).join('');
-}
-
-// ── Utilities ────────────────────────────────────────────────────────────
-function escHtml(str) {
-  if (str == null) return '';
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
+document.addEventListener('click', event => { const button = event.target.closest('.pub-tab-btn'); if (button) switchTab(button.dataset.tab); });
 
 // ── EASTER EGG: Retro Mode (Konami Code: ↑↑↓↓←→←→BA) ────────────────────
 // Sequence can be entered via keyboard, or by clicking the ↑↓←→ buttons
@@ -753,7 +283,7 @@ function escHtml(str) {
     writePreference('retro_mode', '1');
     chiptune(JINGLE_ON);
 
-    const numPubs = PUBLICATIONS.length + PREPRINTS.length;
+    const numPubs = Number(document.documentElement.dataset.publicationCount) || (typeof PUBLICATIONS === 'undefined' ? 0 : PUBLICATIONS.length + PREPRINTS.length);
 
     const boot = document.createElement('div');
     boot.id = 'retro-boot';
@@ -838,6 +368,8 @@ function escHtml(str) {
       if (!variant) return;
       img.dataset.eightbitSwapped = '1';
       img.dataset.eightbitOrigSrc = orig;
+      img.dataset.eightbitOrigSrcset = img.getAttribute('srcset') || '';
+      img.removeAttribute('srcset');
       img.setAttribute('src', variant);
     });
     // SVG <image> elements use href (and/or legacy xlink:href).
@@ -859,9 +391,11 @@ function escHtml(str) {
       if (el.dataset.eightbitOrigSrc != null) {
         const attr = el.dataset.eightbitAttr || 'src';
         el.setAttribute(attr, el.dataset.eightbitOrigSrc);
+        if (el.dataset.eightbitOrigSrcset) el.setAttribute('srcset', el.dataset.eightbitOrigSrcset);
       }
       delete el.dataset.eightbitSwapped;
       delete el.dataset.eightbitOrigSrc;
+      delete el.dataset.eightbitOrigSrcset;
       delete el.dataset.eightbitAttr;
     });
   }

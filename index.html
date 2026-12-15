@@ -17,13 +17,7 @@
 </head>
 <body data-page="home">
 
-  <!-- Preloader — two images alternate with rotate+flicker, matching arcarolab.org -->
-  <div id="preloader" aria-hidden="true">
-    <img src="img/core-img/background0.png" alt="" class="loading-image" id="preloader-img1"/>
-    <img src="img/core-img/background1.png" alt="" class="loading-image" id="preloader-img2"/>
-  </div>
-
-  <!-- Toolbar injected by JS -->
+<!-- Toolbar injected by JS -->
   <a class="skip-link" href="#main-content">Skip to content</a>
   <div id="toolbar"></div>
 
@@ -51,7 +45,7 @@
     </section>
 
     <!-- ── PAPER CAROUSEL ────────────────────────────────────────── -->
-    <section class="carousel-section" aria-label="Recent papers">
+    <section class="carousel-section" aria-label="Recent papers" aria-roledescription="carousel">
       <div class="carousel-header">
         <h2>Recent papers</h2>
         <div class="carousel-controls">
@@ -63,10 +57,10 @@
           <a href="publications.html" class="carousel-link">All publications &rarr;</a>
         </div>
       </div>
-      <div class="carousel-viewport">
+      <div class="carousel-viewport" tabindex="0" role="region" aria-label="Recent papers, scroll to browse">
         <div class="carousel-track" id="carousel-track"></div>
       </div>
-      <div class="carousel-dots" id="carousel-dots" aria-hidden="true"></div>
+      <div class="carousel-dots" id="carousel-dots"></div>
     </section>
 
     <hr class="divider"/>
@@ -100,6 +94,7 @@
   <div id="footer-placeholder"></div>
 
   <script src="js/data.js"></script>
+  <script src="js/render.js"></script>
   <script src="js/site.js"></script>
 </body>
 </html>

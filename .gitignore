@@ -5,3 +5,5 @@ img/.DS_Store
 node_modules/
 dist/
 test-results/
+
+.cache/

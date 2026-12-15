@@ -6,7 +6,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../dist
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'application/javascript',
   '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.ico': 'image/x-icon', '.pdf': 'application/pdf',
-  '.mp4': 'video/mp4', '.webm': 'video/webm' };
+  '.webp': 'image/webp', '.avif': 'image/avif', '.xml': 'application/xml', '.txt': 'text/plain', '.mp4': 'video/mp4', '.webm': 'video/webm' };
 export function createServer() {
   return http.createServer(async (request, response) => {
     const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
@@ -17,7 +17,12 @@ export function createServer() {
       response.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream',
         'Cache-Control': 'public, max-age=14400' });
       response.end(body);
-    } catch { response.writeHead(404).end('Not found'); }
+    } catch {
+      if (request.method === 'GET' && !['.js', '.css', '.png', '.jpg', '.webp', '.json'].includes(path.extname(file))) {
+        try { const body = await readFile(path.join(root, '404.html')); response.writeHead(404, { 'Content-Type': 'text/html' }).end(body); return; } catch {}
+      }
+      response.writeHead(404).end('Not found');
+    }
   });
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

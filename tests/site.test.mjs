@@ -6,16 +6,19 @@ import { execFileSync } from 'node:child_process';
 import { chromium, webkit } from 'playwright';
 import http from 'node:http';
 import { createHash } from 'node:crypto';
-import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, rm, cp, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createServer } from './server.mjs';
+import { loadContent, validateContent } from '../scripts/content.mjs';
+import AxeBuilder from '@axe-core/playwright';
 
-let browser, server, origin, release;
+let browser, server, origin, release, content;
 before(async () => {
   release = JSON.parse(await readFile('dist/version.json'));
+  ({ content } = await loadContent(process.cwd()));
   server = createServer();
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   origin = 'http://127.0.0.1:' + server.address().port;
@@ -37,8 +40,8 @@ async function pageFor(name = 'index', options = {}) {
   await page.goto(origin + '/' + name + '.html', { waitUntil: 'domcontentloaded' });
   return { page, ctx };
 }
-const pages = ['index', 'research', 'species', 'people', 'publications', 'conferences', 'tools-and-data', 'attendance'];
-for (const width of [390, 768, 1440]) for (const name of pages) {
+const pages = ['404', 'index', 'research', 'species', 'people', 'publications', 'conferences', 'tools-and-data', 'attendance'];
+for (const width of [320, 390, 768, 1024, 1440]) for (const name of pages) {
   test(`${name}: renders without errors or local broken resources at ${width}px`, async () => {
     const ctx = await context({ viewport: { width, height: 900 } });
     const page = await ctx.newPage();
@@ -142,7 +145,7 @@ test('theme persists, navigation works, and mobile Escape restores focus', async
 
 test('publication and conference tabs show complete data', async () => {
   const { page, ctx } = await pageFor('publications');
-  const counts = await page.evaluate(() => [PUBLICATIONS.length, PREPRINTS.length, PRESENTATIONS.length]);
+  const counts = [content.PUBLICATIONS.length, content.PREPRINTS.length, content.PRESENTATIONS.length];
   assert.equal(await page.locator('#publications-list .pub-entry').count(), counts[0]);
   assert.equal(await page.locator('#preprints-list .pub-entry').count(), counts[1]);
   assert.equal(await page.locator('#conferences-list .conf-entry').count(), counts[2]);
@@ -154,26 +157,23 @@ test('publication and conference tabs show complete data', async () => {
   await ctx.close();
 });
 
-test('carousel survives clicking the current dot, resize, dragging and reduced motion', async () => {
+test('carousel supports arrows, repeated selection, resizing and keyboard browsing', async () => {
   const { page, ctx } = await pageFor('index', { reducedMotion: 'reduce' });
-  await page.waitForFunction(() => document.getElementById('carousel-track').style.transform);
+  const viewport = page.locator('.carousel-viewport');
+  await page.locator('.dot').first().waitFor();
   assert.equal(await page.locator('#carousel-pause').getAttribute('aria-pressed'), 'true');
   assert.equal(await page.locator('#news-pause').getAttribute('aria-pressed'), 'true');
-  const before = await page.locator('#carousel-track').evaluate(e => e.style.transform);
-  await page.locator('.dot.active').dispatchEvent('click');
+  await page.locator('.dot.active').click();
   await page.locator('#carousel-next').click();
-  const moved = await page.locator('#carousel-track').evaluate(e => e.style.transform);
-  assert.notEqual(moved, before);
-  await page.waitForTimeout(30);
+  await page.waitForFunction(() => document.querySelector('.carousel-viewport').scrollLeft > 0);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.waitForFunction(old => document.getElementById('carousel-track').style.transform !== old, moved);
-  const afterResize = await page.locator('#carousel-track').evaluate(e => e.style.transform);
-  assert.notEqual(afterResize, moved);
-  await page.locator('#carousel-track').dispatchEvent('mousedown', { button: 0, clientX: 200 });
-  await page.evaluate(() => dispatchEvent(new MouseEvent('mouseup', { clientX: 200 })));
-  await page.waitForTimeout(30);
-  await page.locator('#carousel-next').click();
-  assert.notEqual(await page.locator('#carousel-track').evaluate(e => e.style.transform), afterResize);
+  await viewport.focus();
+  const before = await viewport.evaluate(e => e.scrollLeft);
+  await page.keyboard.press('ArrowRight');
+  await page.waitForFunction(old => document.querySelector('.carousel-viewport').scrollLeft > old, before);
+  await page.locator('.carousel-title-link').last().focus();
+  assert(await page.locator('.carousel-title-link').last().isVisible());
+  assert.equal(await page.locator('.carousel-card').count(), content.CAROUSEL_PAPERS.length);
   await ctx.close();
 });
 
@@ -299,12 +299,12 @@ test('attendance missing-token, server-error and retry paths remain usable', asy
   await ctx.close();
 });
 
-for (const scenario of ['retain', 'first-deploy', 'unsafe-path', 'corrupted-asset']) {
+for (const scenario of ['retain', 'retained-media', 'first-deploy', 'unsafe-path', 'corrupted-asset']) {
   test(`deployment retention: ${scenario}`, async () => {
     const fixture = await mkdtemp(path.join(tmpdir(), 'arcarolab-retention-'));
     const code = 'console.log("previous release");';
     const hash = createHash('sha256').update(code).digest('hex').slice(0, 16);
-    const asset = `js/site.${hash}.js`;
+    const asset = scenario === 'retained-media' ? `img/optimized/${hash}-320.webp` : `js/site.${hash}.js`;
     const previous = { version: '1111111111111111', assets: { 'js/site.js': scenario === 'unsafe-path' ? '../../outside.js' : asset },
       previousReleases: Array.from({ length: 8 }, (_, i) => ({ version: String(i + 2).repeat(16), assets: [asset] })) };
     const upstream = http.createServer((req, res) => {
@@ -324,7 +324,7 @@ for (const scenario of ['retain', 'first-deploy', 'unsafe-path', 'corrupted-asse
       } else {
         await execute();
         const result = JSON.parse(await readFile(path.join(fixture, 'dist/version.json')));
-        if (scenario === 'retain') {
+        if (scenario === 'retain' || scenario === 'retained-media') {
           assert.equal(result.previousReleases.length, 5);
           assert.equal(await readFile(path.join(fixture, 'dist', asset), 'utf8'), code);
           assert.equal(result.version, release.version);
@@ -341,9 +341,10 @@ test('content edits automatically change the release and affected code fingerpri
   const fixture = await mkdtemp(path.join(tmpdir(), 'arcarolab-build-'));
   try {
     for (const dir of ['scripts', 'css', 'js', 'img', 'pdf']) await mkdir(path.join(fixture, dir));
-    await writeFile(path.join(fixture, 'scripts/build.mjs'), await readFile('scripts/build.mjs'));
+    for (const name of ['build.mjs', 'content.mjs', 'images.mjs']) await writeFile(path.join(fixture, 'scripts', name), await readFile('scripts/' + name));
+    await symlink(path.resolve('node_modules'), path.join(fixture, 'node_modules'), 'dir');
     await writeFile(path.join(fixture, 'CNAME'), 'www.arcarolab.org');
-    await writeFile(path.join(fixture, 'index.html'), '<meta name="site-version" content="development"><script src="js/data.js"></script>');
+    await writeFile(path.join(fixture, 'index.html'), '<!DOCTYPE html><html><head><meta name="site-version" content="development"><script src="js/data.js"></script></head><body></body></html>');
     await writeFile(path.join(fixture, 'js/data.js'), 'const papers = ["old"];');
     const build = () => execFileSync(process.execPath, ['scripts/build.mjs'], { cwd: fixture, stdio: 'pipe' });
     build();
@@ -374,5 +375,119 @@ test('attendance recovers from a stalled network request', async () => {
   await page.waitForFunction(() => document.getElementById('status').textContent.includes('timed out'));
   assert.equal(await page.locator('#submitButton').isEnabled(), true);
   await held?.abort().catch(() => {});
+  await ctx.close();
+});
+
+
+const publicPages = pages.filter(name => name !== 'attendance');
+for (const width of [390, 1440]) for (const name of publicPages) {
+  test(`${name}: navigation and substantive content work without JavaScript at ${width}px`, async () => {
+    const { page, ctx } = await pageFor(name, { javaScriptEnabled: false, viewport: { width, height: 900 } });
+    for (const link of await page.locator('#nav-links a').all()) assert(await link.isVisible());
+    assert.equal(await page.locator('#nav-links a').count(), 5);
+    assert((await page.locator('main').innerText()).length > 100);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    const expected = { index: ['.carousel-card', content.CAROUSEL_PAPERS.length], people: ['.person-card', content.LAB_MEMBERS.length],
+      research: ['.research-section', content.RESEARCH_THEMES.length], species: ['.species-section', content.SPECIES.length],
+      'tools-and-data': ['.project-card', content.OPENSCIENCE_PROJECTS.length] }[name];
+    if (expected) assert.equal(await page.locator(expected[0]).count(), expected[1]);
+    if (['publications', 'conferences'].includes(name)) {
+      assert(await page.locator('#tab-publications').isVisible()); assert(await page.locator('#tab-conferences').isVisible());
+      assert.equal(await page.locator('#publications-list .pub-entry').count(), content.PUBLICATIONS.length);
+      assert.equal(await page.locator('#conferences-list .conf-entry').count(), content.PRESENTATIONS.length);
+    }
+    await ctx.close();
+  });
+}
+
+test('public pages have canonical URLs, social previews and structured metadata', async () => {
+  const { page, ctx } = await pageFor('index');
+  for (const name of publicPages) {
+    await page.goto(origin + '/' + name + '.html');
+    const canonical = await page.locator('link[rel="canonical"]').getAttribute('href');
+    assert.equal(canonical, 'https://www.arcarolab.org/' + (name === 'index' ? '' : name + '.html'));
+    assert.equal(await page.locator('meta[property="og:url"]').getAttribute('content'), canonical);
+    assert.equal(await page.locator('meta[name="twitter:card"]').getAttribute('content'), 'summary_large_image');
+    const structured = JSON.parse(await page.locator('script[type="application/ld+json"]').textContent());
+    assert.equal(structured.url, canonical);
+    assert.equal(structured.about.name, 'Arcaro Lab');
+    assert.equal(await page.locator('script[src*="data."],script[src*="render."]').count(), 0);
+  }
+  const sitemap = await readFile('dist/sitemap.xml', 'utf8');
+  assert.equal((sitemap.match(/<loc>/g) || []).length, 7);
+  assert(!sitemap.includes('404.html') && !sitemap.includes('attendance'));
+  assert((await readFile('dist/robots.txt', 'utf8')).includes('https://www.arcarolab.org/sitemap.xml'));
+  await ctx.close();
+});
+
+test('a missing nested URL serves a functional 404 without broken assets', async () => {
+  const { page, ctx } = await pageFor('index'); const errors = [], missing = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('response', response => { if (response.status() >= 400 && !response.request().isNavigationRequest()) missing.push(response.url()); });
+  const response = await page.goto(origin + '/some/missing/page');
+  assert.equal(response.status(), 404);
+  assert.match(await page.locator('h1').textContent(), /not found/);
+  await page.waitForFunction(() => document.querySelector('#toolbar img').naturalWidth > 0);
+  assert.equal(await page.locator('meta[name="robots"]').getAttribute('content'), 'noindex');
+  assert.deepEqual(errors, []); assert.deepEqual(missing, []);
+  await ctx.close();
+});
+
+test('responsive images preserve originals and reduce transferred image sizes', async () => {
+  const manifest = JSON.parse(await readFile('dist/image-manifest.json'));
+  assert(manifest.imageCount >= 20);
+  assert(manifest.largestVariantBytes < manifest.originalBytes * 0.25);
+  for (const [source, image] of Object.entries(manifest.images)) {
+    assert.equal((await readFile(source)).length, image.originalBytes);
+    assert(image.variants.every(v => v.width <= image.width));
+    for (const variant of image.variants) await access('dist/' + variant.src);
+  }
+  const { page, ctx } = await pageFor('people', { viewport: { width: 390, height: 844 } });
+  await page.locator('.person-photo img').evaluateAll(images => images.forEach(image => image.loading = 'eager'));
+  await page.waitForFunction(() => [...document.querySelectorAll('.person-photo img')].every(image => image.complete && image.naturalWidth));
+  const portraits = await page.locator('.person-photo img').evaluateAll(images => images.map(image => ({ src: image.currentSrc, width: image.getAttribute('width'), height: image.getAttribute('height') })));
+  assert(portraits.every(image => image.src.includes('/img/optimized/') && image.src.includes('.webp') && image.width && image.height));
+  await ctx.close();
+});
+
+test('canonical publication edits propagate through each referencing page section', async () => {
+  const source = await readFile('js/data.js', 'utf8');
+  const paper = content.CAROUSEL_PAPERS[0];
+  const replacement = 'Updated canonical paper title';
+  const modified = source.replace(JSON.stringify(paper.title), JSON.stringify(replacement));
+  const result = runInNewContext(modified + ';({PUBLICATION_CATALOG,CAROUSEL_PAPERS,RESEARCH_THEMES,SPECIES})', { assetUrl: value => value });
+  assert.equal(result.PUBLICATION_CATALOG.find(p => p.id === paper.id).title, replacement);
+  assert.equal(result.CAROUSEL_PAPERS.find(p => p.id === paper.id).title, replacement);
+  for (const species of result.SPECIES) for (const reference of species.papers.filter(p => p.id === paper.id)) assert.equal(reference.title, replacement);
+  const invalid = JSON.parse(JSON.stringify(content));
+  invalid.PUBLICATION_CATALOG[0].href = 'javascript:alert(1)';
+  assert.throws(() => validateContent(invalid), /Unsupported content URL/);
+  invalid.PUBLICATION_CATALOG[0].href = '';
+  invalid.PUBLICATION_CATALOG[0].author = '';
+  assert.throws(() => validateContent(invalid), /missing author/);
+});
+
+for (const theme of ['light', 'dark']) for (const width of [390, 1440]) for (const name of publicPages) {
+  test(`${name}: automated accessibility checks in ${theme} mode at ${width}px`, async () => {
+    const { page, ctx } = await pageFor(name, { colorScheme: theme, reducedMotion: 'reduce', viewport: { width, height: 900 } });
+    const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+    assert.deepEqual(result.violations.map(v => ({ id: v.id, impact: v.impact, targets: v.nodes.map(n => n.target), details: v.nodes.map(n => n.failureSummary) })), []);
+    if (width < 900) {
+      await page.locator('#hamburger').click();
+      const menu = await new AxeBuilder({ page }).include('#toolbar').withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+      assert.deepEqual(menu.violations.map(v => ({ id: v.id, targets: v.nodes.map(n => n.target) })), []);
+    }
+    await ctx.close();
+  });
+}
+
+
+for (const name of publicPages) test(`${name}: persisted retro mode remains accessible`, async () => {
+  const ctx = await context({ colorScheme: 'light', reducedMotion: 'reduce', viewport: { width: 1440, height: 900 } });
+  await ctx.addInitScript(() => localStorage.setItem('retro_mode', '1'));
+  const page = await ctx.newPage(); await page.goto(origin + '/' + name + '.html');
+  await page.waitForFunction(() => document.body.classList.contains('retro-mode'));
+  const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+  assert.deepEqual(result.violations.map(v => ({ id: v.id, targets: v.nodes.map(n => n.target), details: v.nodes.map(n => n.failureSummary) })), []);
   await ctx.close();
 });

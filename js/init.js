@@ -21,6 +21,7 @@ function assetUrl(value) {
   url.searchParams.set('v', version);
   return url.pathname + url.search + url.hash;
 }
+document.documentElement.classList.add('js-enabled');
 document.documentElement.setAttribute('data-theme', preferredTheme());
 if (readPreference('retro_mode')) {
   document.documentElement.classList.add('retro-pending');
