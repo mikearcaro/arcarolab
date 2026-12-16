@@ -3,6 +3,14 @@
 
 const PREPRINTS = [
   {
+    "author": "Najafian S, Berezovskii V, Arcaro MJ, Livingstone MS",
+    "title": "Interocular anti-correlation induces eye-specific domains throughout the macaque visual hierarchy",
+    "venue": "bioRxiv",
+    "href": "https://www.biorxiv.org/content/10.64898/2026.12.14.773963v1",
+    "year": "2026",
+    "id": "najafian-2026-interocular-anti-correlation-induces-eye-specific-domains"
+  },
+  {
     "author": "Jagadeesh A, Najafian S, Wang B, Arcaro MJ, Livingstone MS",
     "title": "Spatial organization of faces and bodies in single neurons",
     "venue": "Research Square",
